@@ -1,0 +1,172 @@
+// Pure logic (no Apps Script services) so it can be unit-tested with Node.
+// Apps Script loads every .gs file into one global scope; Node uses module.exports below.
+
+var ARLISTA_OSZLOPOK = {
+  cikkszam: ['cikkszam'],
+  nev: ['cikkmegnevezes', 'megnevezes'],
+  ean: ['ean'],
+  keszlet: ['keszletmennyiseg', 'keszlet'],
+  kartonRaklap: ['kartonraklap'],
+  dbKarton: ['dbkarton'],
+  ar: ['bruttoarhuf', 'bruttoar']
+};
+
+function normKulcs_(s) {
+  return String(s == null ? '' : s).toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function szoveg_(v) {
+  return v == null ? '' : String(v).trim();
+}
+
+function szam_(v) {
+  if (v === '' || v == null) return null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  var t = String(v).replace(/\s/g, '').replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}
+
+// "Árlista - 2026-11-04.xlsx" -> "2026-11-04" (or null)
+function datumFajlnevbol(nev) {
+  var m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(nev || ''));
+  return m ? m[1] + '-' + m[2] + '-' + m[3] : null;
+}
+
+// files: [{id, name}] -> the one with the latest date in its name (ties: later in list loses)
+function legfrissebbArlista(files) {
+  var best = null;
+  (files || []).forEach(function (f) {
+    var d = datumFajlnevbol(f.name);
+    if (!d) return;
+    if (!best || d > best.datum) best = { id: f.id, name: f.name, datum: d };
+  });
+  return best;
+}
+
+// rows: 2D array (first non-empty row containing "Cikkszám" is the header)
+// -> {items:[{cikkszam,nev,ean,keszlet,kartonRaklap,dbKarton,ar}], figyelmeztetes:{...}}
+function arlistaBeolvas(rows) {
+  var hdrIdx = -1, cols = {};
+  for (var i = 0; i < rows.length && hdrIdx < 0; i++) {
+    var norm = rows[i].map(normKulcs_);
+    if (norm.indexOf('cikkszam') >= 0) {
+      hdrIdx = i;
+      Object.keys(ARLISTA_OSZLOPOK).forEach(function (k) {
+        for (var j = 0; j < norm.length; j++) {
+          if (ARLISTA_OSZLOPOK[k].indexOf(norm[j]) >= 0) { cols[k] = j; break; }
+        }
+      });
+    }
+  }
+  if (hdrIdx < 0) throw new Error('Nem található fejléc (Cikkszám oszlop) az árlistában');
+  ['cikkszam', 'nev', 'ar'].forEach(function (k) {
+    if (cols[k] === undefined) throw new Error('Hiányzó oszlop az árlistában: ' + k);
+  });
+
+  var items = [], seen = {}, eanSeen = {};
+  var warn = { ures_dbKarton: [], ures_ar: [], ures_ean: [], dupla_ean: [], dupla_cikkszam: [] };
+  for (var r = hdrIdx + 1; r < rows.length; r++) {
+    var row = rows[r];
+    var cs = szoveg_(row[cols.cikkszam]);
+    if (!cs) continue; // empty line
+    var it = {
+      cikkszam: cs,
+      nev: szoveg_(row[cols.nev]),
+      ean: cols.ean === undefined ? '' : szoveg_(row[cols.ean]),
+      keszlet: cols.keszlet === undefined ? '' : szoveg_(row[cols.keszlet]),
+      kartonRaklap: cols.kartonRaklap === undefined ? null : szam_(row[cols.kartonRaklap]),
+      dbKarton: cols.dbKarton === undefined ? null : szam_(row[cols.dbKarton]),
+      ar: szam_(row[cols.ar])
+    };
+    if (seen[cs]) { warn.dupla_cikkszam.push(cs); continue; } // first wins
+    seen[cs] = true;
+    if (!it.dbKarton) warn.ures_dbKarton.push(cs);
+    if (it.ar === null) warn.ures_ar.push(cs);
+    if (!it.ean) warn.ures_ean.push(cs);
+    else if (eanSeen[it.ean]) warn.dupla_ean.push(it.ean);
+    else eanSeen[it.ean] = true;
+    items.push(it);
+  }
+  return { items: items, figyelmeztetes: warn };
+}
+
+// existing: [{cikkszam, ar, ..., kezi_*...}] (Termékek rows as objects)
+// -> {rows, stat:{uj, arvaltozas, eltunt, frissitett}}
+// kezi_* fields and rows not in the new list are never touched/removed.
+function osszefesul(existing, items, datum, mostIso) {
+  var byKey = {}, out = [];
+  (existing || []).forEach(function (e) {
+    var c = Object.assign({}, e);
+    c.cikkszam = szoveg_(c.cikkszam);
+    byKey[c.cikkszam] = c;
+    out.push(c);
+  });
+  var stat = { uj: 0, arvaltozas: 0, eltunt: 0, frissitett: 0 };
+  var incoming = {};
+  items.forEach(function (it) {
+    incoming[it.cikkszam] = true;
+    var cur = byKey[it.cikkszam];
+    if (!cur) {
+      cur = { cikkszam: it.cikkszam, elozo_ar: '', forras: 'arlista' };
+      byKey[it.cikkszam] = cur;
+      out.push(cur);
+      stat.uj++;
+    } else {
+      stat.frissitett++;
+      var regi = szam_(cur.ar);
+      if (regi !== null && it.ar !== null && regi !== it.ar) {
+        cur.elozo_ar = regi;
+        stat.arvaltozas++;
+      }
+    }
+    cur.nev = it.nev;
+    cur.ean = it.ean;
+    cur.dbKarton = it.dbKarton === null ? '' : it.dbKarton;
+    cur.kartonRaklap = it.kartonRaklap === null ? '' : it.kartonRaklap;
+    cur.ar = it.ar === null ? '' : it.ar;
+    cur.keszlet = it.keszlet;
+    cur.aktualis = 'IGEN';
+    cur.utolso_arlista = datum;
+    if (!cur.forras) cur.forras = 'arlista';
+    cur.modositva = mostIso;
+  });
+  out.forEach(function (c) {
+    if (!incoming[c.cikkszam] && c.aktualis !== 'NEM') {
+      c.aktualis = 'NEM';
+      c.modositva = mostIso;
+      stat.eltunt++;
+    }
+  });
+  return { rows: out, stat: stat };
+}
+
+// Every code in the price list must be in rows with utolso_arlista == datum and aktualis == IGEN.
+function ellenoriz(items, rows, datum) {
+  var byKey = {};
+  rows.forEach(function (r) { byKey[szoveg_(r.cikkszam)] = r; });
+  var hianyzo = [];
+  items.forEach(function (it) {
+    var r = byKey[it.cikkszam];
+    if (!r || r.utolso_arlista !== datum || r.aktualis !== 'IGEN') hianyzo.push(it.cikkszam);
+  });
+  return { rendben: hianyzo.length === 0, hianyzo: hianyzo };
+}
+
+// Hungarian summary line shown by the app.
+function osszegzes(fajlnev, sorok, stat, ell) {
+  return 'Beolvasott árlista: ' + fajlnev + ' (' + sorok + ' sor). ' +
+    stat.uj + ' új termék, ' + stat.arvaltozas + ' árváltozás, ' +
+    stat.eltunt + ' már nem szerepel az árlistában. Ellenőrzés: ' +
+    (ell.rendben ? 'rendben ✓' : 'HIBA, hiányzó cikkszámok: ' + ell.hianyzo.slice(0, 20).join(', '));
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    datumFajlnevbol: datumFajlnevbol, legfrissebbArlista: legfrissebbArlista,
+    arlistaBeolvas: arlistaBeolvas, osszefesul: osszefesul,
+    ellenoriz: ellenoriz, osszegzes: osszegzes
+  };
+}

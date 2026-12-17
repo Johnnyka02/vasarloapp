@@ -1,0 +1,76 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ctx = { module: { exports: {} } };
+vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'Logika.gs'), 'utf8'), ctx);
+const L = ctx.module.exports;
+
+const HDR = ['Cikkszám', 'Cikkmegnevezés', 'EAN', 'Készlet mennyiség', 'Karton/raklap', 'DB/karton', 'DB/Tároló', 'Bruttó ár HUF', 'Megrendelés'];
+const r = (cs, nev, ean, kesz, kr, db, tarolo, ar) => [cs, nev, ean, kesz, kr, db, tarolo, ar, ''];
+
+test('fájlnév dátum, legfrissebb kiválasztása', () => {
+  assert.equal(L.datumFajlnevbol('Árlista - 2026-11-04.xlsx'), '2026-11-04');
+  assert.equal(L.datumFajlnevbol('valami.xlsx'), null);
+  const b = L.legfrissebbArlista([
+    { id: 'a', name: 'Árlista - 2026-11-04.xlsx' },
+    { id: 'b', name: 'Árlista - 2026-12-15.xlsx' },
+    { id: 'c', name: 'jegyzet.xlsx' }]);
+  assert.equal(b.id, 'b');
+  assert.equal(L.legfrissebbArlista([]), null);
+});
+
+test('beolvasás: vezető nulla, >3000 szöveg, figyelmeztetések', () => {
+  const rows = [HDR,
+    r('00123', 'Sampon', '111', '>3000', 10, 6, 1, 749),
+    r('00124', 'Szappan', '', 50, 10, 0, 1, ''),
+    r('00125', 'Sampon2', '111', 5, 10, 12, 1, 100),
+    r('00123', 'Dupla', '999', 1, 1, 1, 1, 1),
+    [], ];
+  const x = L.arlistaBeolvas(rows);
+  assert.equal(x.items.length, 3);
+  assert.equal(x.items[0].cikkszam, '00123');
+  assert.equal(x.items[0].keszlet, '>3000');
+  assert.equal(x.items[0].ar, 749);
+  assert.deepEqual(x.figyelmeztetes.ures_dbKarton, ['00124']);
+  assert.deepEqual(x.figyelmeztetes.ures_ar, ['00124']);
+  assert.deepEqual(x.figyelmeztetes.ures_ean, ['00124']);
+  assert.deepEqual(x.figyelmeztetes.dupla_ean, ['111']);
+  assert.deepEqual(x.figyelmeztetes.dupla_cikkszam, ['00123']);
+});
+
+test('beolvasás: hiányzó fejléc hiba', () => {
+  assert.throws(() => L.arlistaBeolvas([['x', 'y']]));
+});
+
+test('összefésülés: új, ártváltozás, eltűnt, kézi oszlopok érintetlenek', () => {
+  const existing = [
+    { cikkszam: '1', nev: 'A', ar: 100, aktualis: 'IGEN', kezi_ar: 90, kezi_nev: 'Saját', forras: 'arlista' },
+    { cikkszam: '2', nev: 'B', ar: 50, aktualis: 'IGEN', forras: 'arlista' },
+    { cikkszam: '3', nev: 'C', ar: 70, aktualis: 'NEM', forras: 'arlista' }];
+  const items = [
+    { cikkszam: '1', nev: 'A2', ean: 'e', keszlet: '5', kartonRaklap: 1, dbKarton: 6, ar: 120 },
+    { cikkszam: '4', nev: 'D', ean: '', keszlet: '', kartonRaklap: null, dbKarton: null, ar: null }];
+  const m = L.osszefesul(existing, items, '2026-12-15', 'T');
+  assert.deepEqual(m.stat, { uj: 1, arvaltozas: 1, eltunt: 1, frissitett: 1 });
+  const by = Object.fromEntries(m.rows.map(x => [x.cikkszam, x]));
+  assert.equal(m.rows.length, 4); // nothing removed
+  assert.equal(by['1'].ar, 120);
+  assert.equal(by['1'].elozo_ar, 100);
+  assert.equal(by['1'].kezi_ar, 90);
+  assert.equal(by['1'].kezi_nev, 'Saját');
+  assert.equal(by['2'].aktualis, 'NEM');
+  assert.equal(by['3'].aktualis, 'NEM');
+  assert.equal(by['4'].forras, 'arlista');
+  assert.equal(by['4'].utolso_arlista, '2026-12-15');
+});
+
+test('ellenőrzés: hiányzó sor jelzése', () => {
+  const items = [{ cikkszam: '1' }, { cikkszam: '2' }];
+  const rows = [{ cikkszam: '1', utolso_arlista: 'D', aktualis: 'IGEN' }];
+  const e = L.ellenoriz(items, rows, 'D');
+  assert.equal(e.rendben, false);
+  assert.deepEqual(e.hianyzo, ['2']);
+  rows.push({ cikkszam: '2', utolso_arlista: 'D', aktualis: 'IGEN' });
+  assert.equal(L.ellenoriz(items, rows, 'D').rendben, true);
+  assert.match(L.osszegzes('f.xlsx', 2, { uj: 1, arvaltozas: 0, eltunt: 0 }, e), /rendben|HIBA/);
+});
