@@ -2,10 +2,10 @@
 @~/tudas/README.md
 
 A közös tudásbázis (~/tudas) szabályai szerint frissítsd a tudásbázist, ha tényt, döntést vagy teendőt változtatsz.
-(Rövid összefoglaló: ~/tudas/projektek/vevoapp.md; a gépekről, SSH-ról, munkamenetekről: ~/tudas/infrastruktura.md.)
+(Rövid összefoglaló: ~/tudas/projektek/vasarloapp.md; a gépekről, SSH-ról, munkamenetekről: ~/tudas/infrastruktura.md.)
 
-# Vevoapp – natív Android alkalmazás (külön projekt)
-Tulajdonos: BARNA ZSOLT EV. (HaNiZso Temu-bolt). Mindig magyarul. Mappa: ~/Vevoapp (VPS, `zsolt`, tmux munkamenet: `Vevoapp`).
+# vasarloapp – natív Android alkalmazás (nagykereskedelmi vásárlás) (külön projekt)
+Tulajdonos: BARNA ZSOLT EV. (HaNiZso Temu-bolt). Mindig magyarul. Mappa: ~/vasarloapp (VPS, `zsolt`, tmux munkamenet: `vasarloapp`).
 A pontos feladatot (cél, funkciók) a tulajdonos adja meg; addig ne találj ki követelményt: kérdezz, a válaszokat írd a `docs/FELADAT.md`-be.
 
 ## Szabályok (kötelezőek)
@@ -20,9 +20,9 @@ A pontos feladatot (cél, funkciók) a tulajdonos adja meg; addig ne találj ki 
 - Claude Pro keretből megy: takarékos, célzott futások.
 
 ## Állapot (2026-12-17)
-- Üres projekt, `git init` megtörtént (ág: `main`). **Távoli tároló: GitHub `Vevoapp`** (a tulajdonos adja át/hozza létre; a `github-foni` kulcs 12-17-én még „Repository not found”-ot adott). Amint megvan: deploy key vagy meglévő alias, `git remote add origin …`, push jóváhagyással.
+- Üres projekt, `git init` megtörtént (ág: `main`). **Távoli tároló (üres, elérés működik 12-17-től): privát GitHub `Johnnyka02/vasarloapp`**, remote `origin` = `git@github-vevoapp:Johnnyka02/vasarloapp.git` (SSH alias `github-vevoapp`, deploy key `~/.ssh/vevoapp_deploy`, írási joggal). Az első push csak a tulajdonos jóváhagyásával.
 - **Android-eszközlánc nincs telepítve** (nincs JDK, Android SDK, Gradle, adb). Teendő: javaslat a minimális telepítésre (JDK 17, cmdline-tools, platform-tools, build-tools), a tulajdonos futtatja a `sudo`-s lépéseket; SDK a `~/Android/Sdk` alatt.
-- A tudásbázis-belépés: `~/tudas/projektek/vevoapp.md`.
+- A tudásbázis-belépés: `~/tudas/projektek/vasarloapp.md`.
 
 ## Indításkor és /clear után
-Olvasd el: `~/tudas/munkamenetek/vevoapp/utolso-allapot.md` (ha van), `docs/FELADAT.md` (ha van), és foglald össze egy mondatban. Mentés /clear előtt: `mentes` skill (jegyzet: a tudásbázis `munkamenetek/vevoapp/` mappájába).
+Olvasd el: `~/tudas/munkamenetek/vasarloapp/utolso-allapot.md` (ha van), `docs/FELADAT.md` (ha van), és foglald össze egy mondatban. Mentés /clear előtt: `mentes` skill (jegyzet: a tudásbázis `munkamenetek/vasarloapp/` mappájába).
