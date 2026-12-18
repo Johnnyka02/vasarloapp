@@ -181,7 +181,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val mennyiseg = d.db.trim().toIntOrNull()?.takeIf { it > 0 } ?: dbK
             val cs = d.cikkszam.trim().ifEmpty { null }
 
-            if (d.mentesAdatbazisba && cs != null) mentTermek(d, cs, dbKartonAdat, parseFt(d.adatbazisAr ?: d.ar))
+            if (d.mentesAdatbazisba && cs != null) {
+                mentTermek(d, cs, dbKartonAdat, parseFt(d.adatbazisAr ?: d.ar))
+                sync.enqueue("PRODUCT", cs) // feltöltés a Táblázatba (a másik telefon is megkapja)
+            }
 
             val t = now()
             val meglevo = d.itemId?.let { listDao.get(it) }
@@ -209,7 +212,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** A kártyán javított adatot a termék kézi felülírás-mezőibe (kezi_*) tesszük; a feltöltés a szinkronnal jön (5. lépés). */
+    /** A kártyán javított adatot a termék kézi felülírás-mezőibe (kezi_*) tesszük; a feltöltést a szinkron-sor végzi (PRODUCT). */
     private suspend fun mentTermek(d: Draft, cs: String, dbK: Int, ar: Long?) {
         val nev = d.nev.trim()
         val ean = d.ean.trim()

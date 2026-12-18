@@ -34,6 +34,10 @@ interface PendingOpDao {
     @Query("SELECT COUNT(*) FROM pending_op WHERE itemId = :itemId")
     suspend fun countFor(itemId: String): Int
 
+    /** Azok a cikkszámok, amelyeknek még el nem küldött helyi módosítása van. */
+    @Query("SELECT itemId FROM pending_op WHERE typ = 'PRODUCT'")
+    suspend fun pendingProductIds(): List<String>
+
     @Query("SELECT COUNT(*) FROM pending_op")
     fun countFlow(): Flow<Int>
 }

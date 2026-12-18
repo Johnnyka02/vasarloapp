@@ -9,7 +9,6 @@ import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import hu.hanizso.vasarlo.data.AppDb
-import hu.hanizso.vasarlo.data.KatalogusParser
 import hu.hanizso.vasarlo.data.SettingsStore
 import hu.hanizso.vasarlo.data.ujabbArlistaVan
 import hu.hanizso.vasarlo.net.ApiClient
@@ -116,14 +115,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Teljes (első alkalommal) vagy inkrementális katalógus-letöltés a Táblázatból. */
     fun katalogFrissit() = run { c ->
-        val since = if (dao.count() == 0) null else store.catalogSince.ifEmpty { null }
-        val r = c.call("catalog") { if (since != null) put("since", since) }
-        val lista = KatalogusParser.parse(r.getJSONArray("termekek"))
-        lista.chunked(500).forEach { dao.upsertAll(it) }
-        lista.maxOfOrNull { it.modositva }?.let { if (it > store.catalogSince) store.catalogSince = it }
+        val e = katalogLetolt(c, dao, AppDb.get(appCtx).pending(), store)
         _ui.update {
             it.copy(
-                status = if (since == null) "Katalógus letöltve: ${lista.size} termék ✓" else "Katalógus frissítve: ${lista.size} változott termék ✓",
+                status = if (e.teljes) "Katalógus letöltve: ${e.valtozott} termék ✓" else "Katalógus frissítve: ${e.valtozott} változott termék ✓",
                 hiba = false,
             )
         }

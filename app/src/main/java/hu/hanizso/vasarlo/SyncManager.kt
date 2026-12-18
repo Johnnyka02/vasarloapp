@@ -7,6 +7,7 @@ import hu.hanizso.vasarlo.data.ListeParser
 import hu.hanizso.vasarlo.data.PendingOp
 import hu.hanizso.vasarlo.data.SettingsStore
 import hu.hanizso.vasarlo.data.applyServerItem
+import hu.hanizso.vasarlo.data.productPayload
 import hu.hanizso.vasarlo.net.ApiClient
 import hu.hanizso.vasarlo.net.ApiException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,8 @@ class SyncManager(ctx: Context) {
     private val store = SettingsStore(ctx)
     private val db = AppDb.get(ctx)
     private val mutex = Mutex()
+    private var utolsoKatalog = 0L
+    private var feltoltott = false
     private val _state = MutableStateFlow(SyncState())
     val state: StateFlow<SyncState> = _state.asStateFlow()
 
@@ -46,6 +49,13 @@ class SyncManager(ctx: Context) {
         try {
             flush(api)
             pull(api)
+            // A másik telefon termékjavításai: percenként (vagy a saját feltöltés után azonnal) frissítjük a katalógust.
+            val most = System.currentTimeMillis()
+            if (feltoltott || most - utolsoKatalog > 60_000) {
+                katalogLetolt(api, db.products(), db.pending(), store)
+                utolsoKatalog = most
+                feltoltott = false
+            }
             val n = db.pending().all().size
             _state.value = if (n == 0) SyncState("Szinkronizálva ✓", true) else SyncState("Várakozik ($n változás)", false)
         } catch (e: ApiException) {
@@ -69,7 +79,9 @@ class SyncManager(ctx: Context) {
                 }
                 "DELETE" -> api.call("listDelete") { put("ids", JSONArray().put(op.itemId)) }
                 "CLEAR" -> api.call("listClear")
+                "PRODUCT" -> db.products().byCikkszam(op.itemId)?.let { api.call("productUpsert") { put("termek", productPayload(it)) } }
             }
+            if (op.typ == "PRODUCT") feltoltott = true
             // Siker: ez és az ennél régebbi, azonos típusú és tételű műveletek elintézettek.
             db.pending().deleteUpTo(op.typ, op.itemId, op.id)
         }

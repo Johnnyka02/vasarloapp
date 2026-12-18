@@ -77,4 +77,23 @@ class KatalogusTest {
         assertFalse(hu.hanizso.vasarlo.data.ujabbArlistaVan("2026-11-04", "Árlista - 2026-12-18.xlsx"))
         assertFalse(hu.hanizso.vasarlo.data.ujabbArlistaVan("", "x"))
     }
+
+    @Test fun feltoltes_tartalma() {
+        val l = KatalogusParser.parse(JSONArray(json))
+        // Árlistás termék: csak a kézi felülírások mennek (a második termékben van kezi_ár, kezi_név, kezi_dbKarton).
+        val b = hu.hanizso.vasarlo.data.productPayload(l[1])
+        assertEquals("21239", b.getString("cikkszam"))
+        assertEquals(799L, b.getLong("ar"))
+        assertEquals(6, b.getInt("dbKarton"))
+        assertEquals("Saját név", b.getString("nev"))
+        assertFalse(b.has("ean"))
+        // Kézi forrású (app-ban felvett) termék: az érvényes értékek.
+        val k = l[0].copy(forras = "kezi", keziAr = 1700L)
+        val kb = hu.hanizso.vasarlo.data.productPayload(k)
+        assertEquals(1700L, kb.getLong("ar"))
+        assertEquals("3616303424237", kb.getString("ean"))
+        assertEquals(12, kb.getInt("dbKarton"))
+        // Árlistás termék kézi felülírás nélkül: csak a cikkszám.
+        assertFalse(hu.hanizso.vasarlo.data.productPayload(l[0]).has("ar"))
+    }
 }

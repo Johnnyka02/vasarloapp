@@ -115,3 +115,22 @@ fun groupArchive(items: List<ArchivedItem>): List<ArchivedList> =
     items.groupBy { it.archivalva }
         .map { (k, v) -> ArchivedList(k, v) }
         .sortedByDescending { it.archivalva }
+
+/**
+ * A `productUpsert` tartalma. Árlistás terméknél csak a kézi felülírásokat küldjük (a `kezi_*` mezők),
+ * az app-ban felvett (kézi) terméknél az érvényes értékeket, mert annak nincs árlistás adata.
+ */
+fun productPayload(p: Product): JSONObject = JSONObject().apply {
+    put("cikkszam", p.cikkszam)
+    if (p.forras == "kezi") {
+        put("nev", p.nevEff)
+        put("ean", p.eanEff)
+        put("dbKarton", p.keziDbKarton ?: p.dbKarton ?: "")
+        put("ar", p.arEff ?: "")
+    } else {
+        p.keziNev?.let { put("nev", it) }
+        p.keziEan?.let { put("ean", it) }
+        p.keziDbKarton?.let { put("dbKarton", it) }
+        p.keziAr?.let { put("ar", it) }
+    }
+}
