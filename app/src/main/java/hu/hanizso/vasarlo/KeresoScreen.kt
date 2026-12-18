@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,13 @@ fun KeresoScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifi
             style = MaterialTheme.typography.bodySmall,
         )
         if (s.ujabbArlista.isNotEmpty()) Text(s.ujabbArlista, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = settings::arlistaFrissit, enabled = !s.busy) { Text("Árlista adatbázis frissítése") }
+        if (s.arFrissStatus.isNotEmpty()) {
+            Text(
+                s.arFrissStatus, style = MaterialTheme.typography.bodySmall,
+                color = if (s.arFrissHiba) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
         OutlinedTextField(
             value = q, onValueChange = vm::setQuery, singleLine = true,
             label = { Text("Cikkszám, EAN vagy terméknév") }, modifier = Modifier.fillMaxWidth(),

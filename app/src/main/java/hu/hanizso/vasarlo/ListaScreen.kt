@@ -42,6 +42,7 @@ private val Vilagospiros = Color(0xFFFFDAD6)
 fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifier = Modifier) {
     val lista by vm.lista.collectAsState()
     val sync by vm.syncAllapot.collectAsState()
+    val arJelzes by vm.arJelzes.collectAsState()
     var megerosit by remember { mutableStateOf(false) }
     var archivNezet by remember { mutableStateOf(false) }
     if (archivNezet) {
@@ -99,6 +100,9 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                             mennyisegSzoveg(it.rendeltDb, it.dbKarton) +
                                 (it.ar?.let { a -> " × ${formatFt(a)} = ${formatFt(a * it.rendeltDb)}" } ?: " · nincs ár"),
                         )
+                        arJelzes[it.id]?.let { uj ->
+                            Text("Az árlistában az ár most: ${formatFt(uj)}/db (a listán: ${it.ar?.let(::formatFt)}).", color = Narancs, style = MaterialTheme.typography.bodySmall)
+                        }
                         if (it.pipalva) Text("${it.pipalta}, ${helyiIdo(it.pipaltaIdo)}", style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb - it.dbKarton) }, enabled = it.rendeltDb > it.dbKarton) { Text(if (it.dbKarton <= 1) "− 1 db" else "− karton") }

@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import hu.hanizso.vasarlo.data.AppDb
 import hu.hanizso.vasarlo.data.SettingsStore
+import hu.hanizso.vasarlo.data.arlistaEredmeny
 import hu.hanizso.vasarlo.data.ujabbArlistaVan
 import hu.hanizso.vasarlo.net.ApiClient
 import hu.hanizso.vasarlo.net.ApiException
@@ -40,6 +41,9 @@ data class SettingsUi(
     val frissHiba: Boolean = false,
     val frissBusy: Boolean = false,
     val ujRelease: Release? = null,
+    /** Árlista-frissítés (syncPriceList) eredménye. */
+    val arFrissStatus: String = "",
+    val arFrissHiba: Boolean = false,
 )
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
@@ -95,8 +99,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _ui.update { it.copy(busy = true) }
             try { block(c) }
-            catch (e: ApiException) { _ui.update { it.copy(status = e.message ?: "Hiba", hiba = true) } }
-            catch (e: Exception) { _ui.update { it.copy(status = "Váratlan hiba: ${e.message}", hiba = true) } }
+            catch (e: ApiException) { _ui.update { it.copy(status = e.message ?: "Hiba", hiba = true, arFrissStatus = if (it.arFrissStatus.startsWith("Az árlista beolvasása")) (e.message ?: "Hiba") else it.arFrissStatus, arFrissHiba = it.arFrissStatus.startsWith("Az árlista beolvasása") || it.arFrissHiba) } }
+            catch (e: Exception) { _ui.update { it.copy(status = "Váratlan hiba: ${e.message}", hiba = true, arFrissStatus = if (it.arFrissStatus.startsWith("Az árlista beolvasása")) "Váratlan hiba: ${e.message}" else it.arFrissStatus, arFrissHiba = it.arFrissStatus.startsWith("Az árlista beolvasása") || it.arFrissHiba) } }
             finally { _ui.update { it.copy(busy = false) } }
         }
     }
@@ -122,6 +126,23 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 hiba = false,
             )
         }
+    }
+
+    /**
+     * „Árlista adatbázis frissítése”: a script beolvassa a Drive legfrissebb árlistáját a Táblázatba
+     * (kb. fél perc), majd az app letölti a változásokat. A kézi javítások (kezi_*) megmaradnak.
+     */
+    fun arlistaFrissit() = run { c ->
+        _ui.update { it.copy(arFrissStatus = "Az árlista beolvasása folyamatban… (fél percig is eltarthat)", arFrissHiba = false) }
+        val r = c.call("syncPriceList")
+        val (szoveg, rendben) = arlistaEredmeny(r)
+        katalogLetolt(c, dao, AppDb.get(appCtx).pending(), store)
+        // Az „Árlista: …” sor és az „újabb árlista” figyelmeztetés frissítése
+        val p = c.call("ping")
+        val fajl = p.optString("arlistaFajl")
+        val info = if (fajl.isEmpty()) "Még nincs beolvasott árlista." else "Árlista: $fajl · beolvasva: ${p.optString("beolvasasIdeje").take(16).replace('T', ' ')} (UTC)"
+        store.arlistaInfo = info
+        _ui.update { it.copy(arFrissStatus = szoveg, arFrissHiba = !rendben, arlista = info, ujabbArlista = "") }
     }
 
     // ---------- App-frissítés (GitHub Releases) ----------

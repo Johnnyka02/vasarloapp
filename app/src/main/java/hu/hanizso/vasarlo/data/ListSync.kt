@@ -1,5 +1,6 @@
 package hu.hanizso.vasarlo.data
 
+import hu.hanizso.vasarlo.kedvezmenyesAr
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -133,4 +134,33 @@ fun productPayload(p: Product): JSONObject = JSONObject().apply {
         p.keziDbKarton?.let { put("dbKarton", it) }
         p.keziAr?.let { put("ar", it) }
     }
+}
+
+/**
+ * A `syncPriceList` válaszából a felhasználónak szóló összegzés és az eredmény ("rendben").
+ * A figyelmeztetésekben azok az árlista-hibák szerepelnek, amelyeket a script jelzett, de nem dobott el.
+ */
+fun arlistaEredmeny(r: JSONObject): Pair<String, Boolean> {
+    val rendben = r.optBoolean("rendben")
+    val sb = StringBuilder(r.optString("uzenet"))
+    val f = r.optJSONObject("figyelmeztetes")
+    if (f != null) {
+        val reszek = ArrayList<String>()
+        f.optJSONArray("ures_dbKarton")?.length()?.takeIf { it > 0 }?.let { reszek.add("$it termék DB/karton nélkül (1 db-bal számolok)") }
+        f.optJSONArray("ures_ar")?.length()?.takeIf { it > 0 }?.let { reszek.add("$it termék ár nélkül") }
+        f.optJSONArray("dupla_ean")?.length()?.takeIf { it > 0 }?.let { reszek.add("$it dupla EAN") }
+        f.optJSONArray("dupla_cikkszam")?.length()?.takeIf { it > 0 }?.let { reszek.add("$it dupla cikkszám (az első érvényes)") }
+        if (reszek.isNotEmpty()) sb.append("\nFigyelem: ").append(reszek.joinToString(", ")).append(".")
+    }
+    return sb.toString() to rendben
+}
+
+/**
+ * Az árlistában (a katalógusban) szereplő ár, ha eltér a listatétel árától; egyébként null.
+ * A darabáru (1 db/karton) −5%-os kedvezményes ára szándékosan eltér, azt nem jelezzük.
+ */
+fun arEltres(itemAr: Long?, itemDbKarton: Int, katalogAr: Long?): Long? {
+    if (itemAr == null || katalogAr == null || itemAr == katalogAr) return null
+    if (itemDbKarton <= 1 && itemAr == kedvezmenyesAr(katalogAr, 5)) return null
+    return katalogAr
 }

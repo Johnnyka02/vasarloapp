@@ -56,6 +56,15 @@ fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
         OutlinedButton(onClick = vm::katalogFrissit, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
             Text("Katalógus letöltése / frissítése")
         }
+        Button(onClick = vm::arlistaFrissit, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("Árlista adatbázis frissítése")
+        }
+        if (ui.arFrissStatus.isNotEmpty()) {
+            Text(
+                ui.arFrissStatus,
+                color = if (ui.arFrissHiba) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
         if (ui.busy) Text("Dolgozom… (az első letöltés fél percig is eltarthat)")
         if (ui.status.isNotEmpty()) {
             Text(

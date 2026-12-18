@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.mapLatest
+import hu.hanizso.vasarlo.data.arEltres
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -101,6 +103,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val lista: StateFlow<List<ListItem>> = listDao.observeActive()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Listatétel-azonosító -> a katalógusban most szereplő ár, ha eltér a listán lévőtől. */
+    val arJelzes: StateFlow<Map<String, Long>> = combine(lista, products.maxModositvaFlow()) { items, _ -> items }
+        .mapLatest { items ->
+            buildMap {
+                for (i in items) {
+                    val cs = i.cikkszam ?: continue
+                    val p = products.byCikkszam(cs) ?: continue
+                    arEltres(i.ar, i.dbKarton, p.arEff)?.let { put(i.id, it) }
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val _editor = MutableStateFlow<EditorTarget?>(null)
     val editor: StateFlow<EditorTarget?> = _editor.asStateFlow()

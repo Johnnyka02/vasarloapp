@@ -20,6 +20,10 @@ interface ProductDao {
     @Query("SELECT MAX(modositva) FROM termek")
     suspend fun maxModositva(): String?
 
+    /** Változik, ha a katalógus módosul (a listakártyák ár-jelzése ebből frissül). */
+    @Query("SELECT MAX(modositva) FROM termek")
+    fun maxModositvaFlow(): Flow<String?>
+
     /** Legfeljebb 3 keresőszó (az üres szó mindent elfogad); a pontos cikkszám/EAN találat elöl. */
     @Query(
         "SELECT * FROM termek WHERE kereso LIKE '%' || :a || '%' AND kereso LIKE '%' || :b || '%' " +

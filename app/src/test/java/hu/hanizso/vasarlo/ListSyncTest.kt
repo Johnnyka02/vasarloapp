@@ -1,6 +1,7 @@
 package hu.hanizso.vasarlo
 
 import hu.hanizso.vasarlo.data.ListeParser
+import hu.hanizso.vasarlo.data.arEltres
 import hu.hanizso.vasarlo.data.applyServerItem
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -78,5 +79,26 @@ class ListSyncTest {
     @Test fun datum_formatum() {
         assertEquals("2026. 12. 18. 20:41", helyiDatumIdo("2026-12-18T19:41:00.000Z", ZoneId.of("Europe/Budapest")))
         assertEquals("nem idő", helyiDatumIdo("nem idő"))
+    }
+
+    @Test fun arlista_eredmeny_szoveg() {
+        val ok = org.json.JSONObject("""{"rendben":true,"uzenet":"Beolvasott árlista: X (2917 sor).","figyelmeztetes":{"ures_dbKarton":["1","2"],"ures_ar":[],"dupla_ean":["e"],"dupla_cikkszam":[]}}""")
+        val (t, r) = hu.hanizso.vasarlo.data.arlistaEredmeny(ok)
+        assertTrue(r)
+        assertTrue(t.startsWith("Beolvasott árlista: X"))
+        assertTrue(t.contains("2 termék DB/karton nélkül"))
+        assertTrue(t.contains("1 dupla EAN"))
+        assertFalse(t.contains("ár nélkül"))
+        val hiba = org.json.JSONObject("""{"rendben":false,"uzenet":"Ellenőrzés: HIBA, hiányzó cikkszámok: 5"}""")
+        assertFalse(hu.hanizso.vasarlo.data.arlistaEredmeny(hiba).second)
+    }
+
+    @Test fun ar_eltres_jelzes() {
+        val f = ::arEltres
+        assertEquals(799L, f(749, 12, 799))          // az árlistában megváltozott
+        assertNull(f(749, 12, 749))                  // nincs változás
+        assertNull(f(null, 12, 799))                 // nincs ár a listán
+        assertNull(f(949, 1, 999))                   // darabáru −5%: szándékos eltérés
+        assertEquals(1000L, f(949, 12, 1000))        // kartonos tételnél ez már eltérés
     }
 }
