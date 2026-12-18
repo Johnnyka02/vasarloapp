@@ -46,3 +46,17 @@ object KatalogusParser {
         return out
     }
 }
+
+/** "Árlista - 2026-12-18.xlsx" -> "2026-12-18" (vagy null). */
+fun datumFajlnevbol(nev: String): String? =
+    Regex("(\\d{4})-(\\d{2})-(\\d{2})").find(nev)?.value
+
+/**
+ * Van-e újabb árlista a Drive-on, mint a beolvasott? A beolvasott dátumot a fájlnévből vesszük,
+ * mert a Táblázat a Meta lapon a dátumot időzóna-eltolással is visszaadhatja.
+ */
+fun ujabbArlistaVan(driveDatum: String, beolvasottFajl: String): Boolean {
+    val beolvasott = datumFajlnevbol(beolvasottFajl)
+    if (driveDatum.isEmpty()) return false
+    return beolvasott == null || driveDatum > beolvasott
+}

@@ -62,8 +62,8 @@ class MainActivity : ComponentActivity() {
                     Scaffold(
                         bottomBar = {
                             NavigationBar {
-                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("▮▯▮") }, label = { Text("Olvasás") })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("⚙") }, label = { Text("Beállítások") })
+                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("📷") }, label = { Text("Olvasás") })
+                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("⚙️") }, label = { Text("Beállítások") })
                             }
                         },
                     ) { inner ->

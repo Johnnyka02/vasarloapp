@@ -69,4 +69,12 @@ class KatalogusTest {
         assertFalse(ApiClient.urlOk("https://example.com/x"))
         assertFalse(ApiClient.urlOk(""))
     }
+
+    @Test fun ujabb_arlista_a_fajlnev_datumabol() {
+        assertEquals("2026-12-18", hu.hanizso.vasarlo.data.datumFajlnevbol("Árlista - 2026-12-18.xlsx"))
+        assertFalse(hu.hanizso.vasarlo.data.ujabbArlistaVan("2026-12-18", "Árlista - 2026-12-18.xlsx")) // ugyanaz
+        assertTrue(hu.hanizso.vasarlo.data.ujabbArlistaVan("2026-12-20", "Árlista - 2026-12-18.xlsx"))
+        assertFalse(hu.hanizso.vasarlo.data.ujabbArlistaVan("2026-11-04", "Árlista - 2026-12-18.xlsx"))
+        assertFalse(hu.hanizso.vasarlo.data.ujabbArlistaVan("", "x"))
+    }
 }

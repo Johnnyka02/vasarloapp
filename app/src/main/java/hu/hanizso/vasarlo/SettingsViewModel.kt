@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import hu.hanizso.vasarlo.data.AppDb
 import hu.hanizso.vasarlo.data.KatalogusParser
 import hu.hanizso.vasarlo.data.SettingsStore
+import hu.hanizso.vasarlo.data.ujabbArlistaVan
 import hu.hanizso.vasarlo.net.ApiClient
 import hu.hanizso.vasarlo.net.ApiException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -83,7 +84,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val fajl = r.optString("arlistaFajl")
         val ideje = r.optString("beolvasasIdeje")
         val drive = r.optJSONObject("driveLegfrissebb")
-        val ujabb = if (drive != null && drive.optString("datum") > r.optString("arlistaDatum"))
+        val ujabb = if (drive != null && fajl.isNotEmpty() && ujabbArlistaVan(drive.optString("datum"), fajl))
             "Újabb árlista van a Drive-on (${drive.optString("datum")}), még nincs beolvasva." else ""
         _ui.update {
             it.copy(
