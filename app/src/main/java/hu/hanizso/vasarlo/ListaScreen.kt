@@ -1,5 +1,6 @@
 package hu.hanizso.vasarlo
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,7 +62,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(lista, key = { it.id }) { it ->
                 Card(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().clickable { vm.editItem(it) },
                     colors = if (it.pipalva) CardDefaults.cardColors(containerColor = Vilagospiros) else CardDefaults.cardColors(),
                 ) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

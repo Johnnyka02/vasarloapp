@@ -19,7 +19,8 @@ import java.time.Instant
 import java.util.UUID
 
 /** Mit szerkesszen a kártya: egy meglévő termék, vagy új (opcionálisan előtöltött EAN-nal). */
-data class EditorTarget(val base: Product?, val ean: String = "")
+/** `item` megadva: a listán már lévő tételt szerkesztjük (nem új kártya). */
+data class EditorTarget(val base: Product?, val ean: String = "", val item: ListItem? = null)
 
 /** A kártyán szerkesztett értékek (szövegként, hogy a beírás közben ne vesszen el semmi). */
 data class Draft(
@@ -35,6 +36,8 @@ data class Draft(
     val darabaru: Boolean = false,
     /** Az adatbázisba mentendő ár (a kedvezmény előtti); üres: az `ar` mező értéke. */
     val adatbazisAr: String? = null,
+    /** Ha meg van adva, a listán lévő tételt módosítjuk; egyébként új kártya jön létre. */
+    val itemId: String? = null,
 )
 
 /** A vonalkód-olvasás eredménye a katalógusban. */
@@ -73,6 +76,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setQuery(q: String) { query.value = q }
     fun openEditor(t: EditorTarget?) { _editor.value = t }
+
+    /** Listakártyára koppintás: a tétel szerkesztése (a katalógusból előkeresi az eredeti terméket). */
+    fun editItem(item: ListItem) {
+        viewModelScope.launch {
+            val base = item.cikkszam?.let { products.byCikkszam(it) }
+            _editor.value = EditorTarget(base, item = item)
+        }
+    }
     fun closeLookup() { _lookup.value = null }
 
     /** Kamerás/kézi/Bluetooth kód: katalógus-keresés EAN alapján. Nyitott ablak alatt új olvasatot nem fogad. */
@@ -127,16 +138,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
             if (d.mentesAdatbazisba && cs != null) mentTermek(d, cs, dbKartonAdat, parseFt(d.adatbazisAr ?: d.ar))
 
-            val meglevo = cs?.let { listDao.findActive(it) }
+            val t = now()
+            val meglevo = d.itemId?.let { listDao.get(it) }
             if (meglevo != null) {
-                listDao.update(meglevo.copy(rendeltDb = meglevo.rendeltDb + mennyiseg, modositva = now()))
+                // Szerkesztés: ugyanaz a kártya marad, csak az adatai változnak.
+                listDao.update(
+                    meglevo.copy(
+                        cikkszam = cs, nev = d.nev.trim().ifEmpty { "(névtelen)" }, ean = d.ean.trim(),
+                        dbKarton = dbK, ar = ar, rendeltDb = mennyiseg, modositva = t,
+                    )
+                )
                 sync.enqueue("UPSERT", meglevo.id)
             } else {
+                // Új kártya: ugyanaz a termék többször is felkerülhet (pl. darabáras kedvezményes és kartonos alapáras).
                 val uj = ListItem(
-                        id = UUID.randomUUID().toString(), cikkszam = cs, nev = d.nev.trim().ifEmpty { "(névtelen)" },
-                        ean = d.ean.trim(), dbKarton = dbK, ar = ar, rendeltDb = mennyiseg,
-                        sorrend = System.currentTimeMillis(), modositva = now(),
-                    )
+                    id = UUID.randomUUID().toString(), cikkszam = cs, nev = d.nev.trim().ifEmpty { "(névtelen)" },
+                    ean = d.ean.trim(), dbKarton = dbK, ar = ar, rendeltDb = mennyiseg,
+                    sorrend = System.currentTimeMillis(), modositva = t,
+                )
                 listDao.insert(uj)
                 sync.enqueue("UPSERT", uj.id)
             }

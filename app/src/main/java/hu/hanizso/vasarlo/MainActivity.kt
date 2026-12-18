@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
             val ui by vm.ui.collectAsState()
             val editor by app.editor.collectAsState()
             val lookup by app.lookup.collectAsState()
+            val lista by app.lista.collectAsState()
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * ui.fontScale)) {
                 MaterialTheme {
@@ -87,7 +88,9 @@ class MainActivity : ComponentActivity() {
                     }
 
                     editor?.let { t ->
-                        ProductEditor(t, onDismiss = { app.openEditor(null) }, onConfirm = app::hozzaad)
+                        ProductEditor(
+                            t, listaDarab = lista.count { it.cikkszam != null && it.cikkszam == t.base?.cikkszam },
+                            onDismiss = { app.openEditor(null) }, onConfirm = app::hozzaad)
                     }
                     when (val l = lookup) {
                         is Lookup.NincsMeg -> AlertDialog(

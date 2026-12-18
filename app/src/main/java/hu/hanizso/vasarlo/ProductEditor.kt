@@ -31,18 +31,24 @@ private val Narancs = Color(0xFFE65100)
 
 /** Termékkártya: minden mező szerkeszthető; a módosítás alapból csak a listatételre vonatkozik. */
 @Composable
-fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft) -> Unit) {
+fun ProductEditor(target: EditorTarget, listaDarab: Int, onDismiss: () -> Unit, onConfirm: (Draft) -> Unit) {
     val b = target.base
-    var cikkszam by remember { mutableStateOf(b?.cikkszam ?: "") }
-    var nev by remember { mutableStateOf(b?.nevEff ?: "") }
-    var ean by remember { mutableStateOf(b?.eanEff ?: target.ean) }
-    var dbKarton by remember { mutableStateOf((b?.dbKartonEff ?: 1).toString()) }
-    var ar by remember { mutableStateOf(b?.arEff?.toString() ?: "") }
-    var db by remember { mutableStateOf((b?.dbKartonEff ?: 1).toString()) }
+    val item = target.item
+    // Szerkesztésnél a darabáru-módot a tétel és az eredeti termék DB/karton értékéből állapítjuk meg.
+    val eredetiDbKarton = b?.dbKartonEff ?: item?.dbKarton ?: 1
+    val kezdoDarabaru = item != null && item.dbKarton == 1 && eredetiDbKarton > 1
+    // Ha a tétel ára az eredeti ár 5%-kal csökkentett értéke, a kedvezményt alkalmazottnak vesszük.
+    val kezdoEredetiAr = if (item != null && kezdoDarabaru && b?.arEff != null && item.ar == kedvezmenyesAr(b.arEff!!, 5)) b.arEff.toString() else null
+    var cikkszam by remember { mutableStateOf(item?.cikkszam ?: b?.cikkszam ?: "") }
+    var nev by remember { mutableStateOf(item?.nev ?: b?.nevEff ?: "") }
+    var ean by remember { mutableStateOf(item?.ean ?: b?.eanEff ?: target.ean) }
+    var dbKarton by remember { mutableStateOf(eredetiDbKarton.toString()) }
+    var ar by remember { mutableStateOf((item?.ar ?: b?.arEff)?.toString() ?: "") }
+    var db by remember { mutableStateOf((item?.rendeltDb ?: b?.dbKartonEff ?: 1).toString()) }
     var ment by remember { mutableStateOf(false) }
-    var darabaru by remember { mutableStateOf(false) }
+    var darabaru by remember { mutableStateOf(kezdoDarabaru) }
     // -5% kedvezmény darabáru esetén: a gombot a felhasználó nyomja meg, ha aktuális. Az eredeti ár megmarad.
-    var eredetiAr by remember { mutableStateOf<String?>(null) }
+    var eredetiAr by remember { mutableStateOf(kezdoEredetiAr) }
 
     val dbK = if (darabaru) 1 else (dbKarton.toIntOrNull()?.takeIf { it > 0 } ?: 1)
     val mennyiseg = db.toIntOrNull() ?: 0
@@ -50,9 +56,12 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(b?.nevEff ?: "Új termék") },
+        title = { Text(item?.nev ?: b?.nevEff ?: "Új termék") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (item == null && listaDarab > 0) {
+                    Text("Ez a termék már szerepel a listán ($listaDarab kártya), ez új kártyaként kerül fel.", color = Narancs)
+                }
                 if (b != null && !b.aktualis) Text("Nincs az aktuális árlistában.", color = Narancs)
                 if (b != null && b.dbKartonHianyzik) Text("Hiányzik a DB/karton, 1 db-bal számolok. Javítsd, ha tudod.", color = Narancs)
                 if (arFt == null) Text("Nincs ár: a végösszegbe nem számít bele.", color = Narancs)
@@ -111,8 +120,8 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(Draft(b, cikkszam, nev, ean, dbKarton, ar, db, ment && cikkszam.isNotBlank(), darabaru, eredetiAr ?: ar)) }) {
-                Text("Hozzáadás a listához")
+            Button(onClick = { onConfirm(Draft(b, cikkszam, nev, ean, dbKarton, ar, db, ment && cikkszam.isNotBlank(), darabaru, eredetiAr ?: ar, item?.id)) }) {
+                Text(if (item != null) "Mentés" else "Hozzáadás a listához")
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Mégse") } },
