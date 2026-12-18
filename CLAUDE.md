@@ -25,4 +25,4 @@ A pontos feladatot (cél, funkciók) a tulajdonos adja meg; addig ne találj ki 
 - A tudásbázis-belépés: `~/tudas/projektek/vasarloapp.md`.
 
 ## Indításkor és /clear után
-Olvasd el: `~/tudas/munkamenetek/vasarloapp/utolso-allapot.md` (ha van), `docs/FELADAT.md` (ha van), és foglald össze egy mondatban. Mentés /clear előtt: `mentes` skill (jegyzet: a tudásbázis `munkamenetek/vasarloapp/` mappájába).
+Olvasd el: `docs/ATADAS-vonalkod.md` (a vonalkód-olvasás átvétele a Raktár appból, a tulajdonos kérése), `~/tudas/munkamenetek/vasarloapp/utolso-allapot.md` (ha van), `docs/FELADAT.md` (ha van), és foglald össze egy mondatban. Mentés /clear előtt: `mentes` skill (jegyzet: a tudásbázis `munkamenetek/vasarloapp/` mappájába).

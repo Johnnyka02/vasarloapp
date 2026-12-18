@@ -1,0 +1,13 @@
+    private fun feedback(ok: Boolean, warn: Boolean = false) {
+        try {
+            tone?.startTone(if (!ok) ToneGenerator.TONE_SUP_ERROR else if (warn) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP, if (ok) 120 else 300)
+        } catch (_: Exception) {}
+        try {
+            val ctx = getApplication<Application>()
+            val vib: Vibrator = if (Build.VERSION.SDK_INT >= 31)
+                (ctx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+            else @Suppress("DEPRECATION") (ctx.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
+            vib.vibrate(if (ok) VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
+                        else VibrationEffect.createWaveform(longArrayOf(0, 120, 80, 120), -1))
+        } catch (_: Exception) {}
+    }
