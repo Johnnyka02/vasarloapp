@@ -8,5 +8,5 @@ build/
 *.apk
 *.aab
 *.xlsx
-data/
+/data/
 node_modules/
