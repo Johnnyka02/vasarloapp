@@ -29,6 +29,11 @@ function szam_(v) {
   return Number(t);
 }
 
+// A Táblázat a logikai értékeket szövegként ("true"/"false") is tárolhatja.
+function igaz(v) {
+  return v === true || String(v).trim().toLowerCase() === 'true';
+}
+
 // "Árlista - 2026-11-04.xlsx" -> "2026-11-04" (or null)
 function datumFajlnevbol(nev) {
   var m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(nev || ''));
@@ -165,7 +170,7 @@ function osszegzes(fajlnev, sorok, stat, ell) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    datumFajlnevbol: datumFajlnevbol, legfrissebbArlista: legfrissebbArlista,
+    igaz: igaz, datumFajlnevbol: datumFajlnevbol, legfrissebbArlista: legfrissebbArlista,
     arlistaBeolvas: arlistaBeolvas, osszefesul: osszefesul,
     ellenoriz: ellenoriz, osszegzes: osszegzes
   };

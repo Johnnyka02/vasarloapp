@@ -74,3 +74,14 @@ test('ellenőrzés: hiányzó sor jelzése', () => {
   assert.equal(L.ellenoriz(items, rows, 'D').rendben, true);
   assert.match(L.osszegzes('f.xlsx', 2, { uj: 1, arvaltozas: 0, eltunt: 0 }, e), /rendben|HIBA/);
 });
+
+test('igaz: szövegként tárolt logikai érték', () => {
+  assert.equal(L.igaz(true), true);
+  assert.equal(L.igaz('true'), true);
+  assert.equal(L.igaz('TRUE'), true);
+  assert.equal(L.igaz(' True '), true);
+  assert.equal(L.igaz(false), false);
+  assert.equal(L.igaz('false'), false);
+  assert.equal(L.igaz(''), false);
+  assert.equal(L.igaz(undefined), false);
+});

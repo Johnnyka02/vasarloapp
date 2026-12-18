@@ -68,6 +68,7 @@ class SyncManager(ctx: Context) {
                     put("id", item.id); put("pipalva", item.pipalva); put("pipalta", item.pipalta)
                 }
                 "DELETE" -> api.call("listDelete") { put("ids", JSONArray().put(op.itemId)) }
+                "CLEAR" -> api.call("listClear")
             }
             // Siker: ez és az ennél régebbi, azonos típusú és tételű műveletek elintézettek.
             db.pending().deleteUpTo(op.typ, op.itemId, op.id)

@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +26,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,6 +42,7 @@ private val Vilagospiros = Color(0xFFFFDAD6)
 fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifier = Modifier) {
     val lista by vm.lista.collectAsState()
     val sync by vm.syncAllapot.collectAsState()
+    var megerosit by remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Amíg a lista nyitva van és az app előtérben, kb. 3 mp-enként szinkronizál.
     LaunchedEffect(lifecycle) {
@@ -48,6 +55,15 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     val arNelkul = lista.count { it.ar == null }
     val megvan = lista.count { it.pipalva }
 
+    if (megerosit) {
+        AlertDialog(
+            onDismissRequest = { megerosit = false },
+            title = { Text("Új bevásárlás?") },
+            text = { Text("A mostani lista (${lista.size} tétel) archiválódik, és mindkét telefonon üres lista lesz. Ez nem vonható vissza az appból.") },
+            confirmButton = { Button(onClick = { megerosit = false; vm.ujBevasarlas() }) { Text("Igen, új lista") } },
+            dismissButton = { TextButton(onClick = { megerosit = false }) { Text("Mégse") } },
+        )
+    }
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Lista", style = MaterialTheme.typography.titleLarge)
         if (sync.uzenet.isNotEmpty()) {
@@ -58,6 +74,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
         }
         Text("$megvan/${lista.size} megvan · Végösszeg: ${formatFt(osszes)}", style = MaterialTheme.typography.titleMedium)
         if (arNelkul > 0) Text("$arNelkul tételnek nincs ára, a végösszegbe nem számít bele.", color = Narancs)
+        OutlinedButton(onClick = { megerosit = true }, enabled = lista.isNotEmpty()) { Text("Új bevásárlás") }
         if (lista.isEmpty()) Text("A lista üres. Keress a Kereső fülön, vagy olvass be egy vonalkódot.")
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(lista, key = { it.id }) { it ->

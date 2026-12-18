@@ -42,6 +42,10 @@ interface ListDao {
     @Update
     suspend fun update(item: ListItem)
 
+    /** Új bevásárlás: minden aktív tétel eltűnik a listáról (a szerver archiválja). */
+    @Query("UPDATE lista SET torolve = 1, modositva = :ido WHERE torolve = 0")
+    suspend fun torolMindet(ido: String)
+
     @Query("SELECT * FROM lista WHERE id = :id")
     suspend fun get(id: String): ListItem?
 }

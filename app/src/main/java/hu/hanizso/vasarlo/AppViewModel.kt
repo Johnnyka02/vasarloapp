@@ -107,6 +107,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Új bevásárlás: a mostani lista eltűnik, a szerver archiválja (`Lista_archiv` lap), és a másik telefon
+     * is üres listát kap. Térerő nélkül a sorba kerül, és később megy el.
+     */
+    fun ujBevasarlas() {
+        viewModelScope.launch {
+            listDao.torolMindet(now())
+            sync.enqueue("CLEAR", "")
+            kick()
+        }
+    }
+
     fun delete(item: ListItem) {
         viewModelScope.launch {
             listDao.update(item.copy(torolve = true, modositva = now()))

@@ -190,7 +190,7 @@ function opListDelete(req) {
 function opListClear() {
   var l = listaSorok_(), t = most_();
   var arch = lap_(ARCHIV, ['archivalva'].concat(LISTA_FEJLEC));
-  var aktiv = l.rows.filter(function (r) { return !(r.torolve === true || r.torolve === 'TRUE'); });
+  var aktiv = l.rows.filter(function (r) { return !igaz(r.torolve); });
   if (aktiv.length) {
     var data = aktiv.map(function (r) { return [t].concat(LISTA_FEJLEC.map(function (k) { return r[k]; })); });
     arch.getRange(arch.getLastRow() + 1, 1, data.length, data[0].length).setValues(data);
