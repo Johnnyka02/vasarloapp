@@ -22,3 +22,7 @@ fun splitQuery(q: String): List<String> =
         .map { it.replace(Regex("[^\\p{L}\\p{N}]"), "") }
         .filter { it.isNotEmpty() }
         .take(3)
+
+/** Mennyiség szövegesen: darabáru (1 db/karton) esetén "16 db", egyébként "1,5 karton (18 db)". */
+fun mennyisegSzoveg(db: Int, dbKarton: Int): String =
+    if (dbKarton <= 1) "$db db" else "${kartonSzam(db, dbKarton)} karton ($db db)"

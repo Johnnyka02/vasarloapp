@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,10 +69,10 @@ class MainActivity : ComponentActivity() {
                     Scaffold(
                         bottomBar = {
                             NavigationBar {
-                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("📷") }, label = { Text("Olvasás") })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("🔍") }, label = { Text("Kereső") })
-                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Text("🛒") }, label = { Text("Lista") })
-                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Text("⚙️") }, label = { Text("Beállítások") })
+                                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("📷") }, label = { Text("Olvasás", fontSize = 11.sp, maxLines = 1, softWrap = false) })
+                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("🔍") }, label = { Text("Kereső", fontSize = 11.sp, maxLines = 1, softWrap = false) })
+                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Text("🛒") }, label = { Text("Lista", fontSize = 11.sp, maxLines = 1, softWrap = false) })
+                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Text("⚙️") }, label = { Text("Beállítások", fontSize = 11.sp, maxLines = 1, softWrap = false) })
                             }
                         },
                     ) { inner ->

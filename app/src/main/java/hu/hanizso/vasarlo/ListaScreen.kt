@@ -51,13 +51,13 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                             Text(it.nev, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         }
                         Text(
-                            "${kartonSzam(it.rendeltDb, it.dbKarton)} karton (${it.rendeltDb} db)" +
+                            mennyisegSzoveg(it.rendeltDb, it.dbKarton) +
                                 (it.ar?.let { a -> " × ${formatFt(a)} = ${formatFt(a * it.rendeltDb)}" } ?: " · nincs ár"),
                         )
                         if (it.pipalva) Text("${it.pipalta}, ${it.pipaltaIdo.drop(11).take(5)} (UTC)", style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb - it.dbKarton) }, enabled = it.rendeltDb > it.dbKarton) { Text("− karton") }
-                            OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb + it.dbKarton) }) { Text("+ karton") }
+                            OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb - it.dbKarton) }, enabled = it.rendeltDb > it.dbKarton) { Text(if (it.dbKarton <= 1) "− 1 db" else "− karton") }
+                            OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb + it.dbKarton) }) { Text(if (it.dbKarton <= 1) "+ 1 db" else "+ karton") }
                             OutlinedButton(onClick = { vm.delete(it) }) { Text("Törlés") }
                         }
                     }

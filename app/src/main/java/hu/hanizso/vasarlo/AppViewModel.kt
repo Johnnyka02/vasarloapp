@@ -31,6 +31,8 @@ data class Draft(
     val ar: String,
     val db: String,
     val mentesAdatbazisba: Boolean,
+    /** Darabáru: darabra vásárol, nincs karton (a listatételen 1 db/karton). */
+    val darabaru: Boolean = false,
 )
 
 /** A vonalkód-olvasás eredménye a katalógusban. */
@@ -100,12 +102,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Hozzáadás a listához; ha a termék már rajta van, a mennyiséget növeli. */
     fun hozzaad(d: Draft) {
         viewModelScope.launch {
-            val dbK = d.dbKarton.trim().toIntOrNull()?.takeIf { it > 0 } ?: 1
+            val dbKartonAdat = d.dbKarton.trim().toIntOrNull()?.takeIf { it > 0 } ?: 1
+            val dbK = if (d.darabaru) 1 else dbKartonAdat
             val ar = parseFt(d.ar)
             val mennyiseg = d.db.trim().toIntOrNull()?.takeIf { it > 0 } ?: dbK
             val cs = d.cikkszam.trim().ifEmpty { null }
 
-            if (d.mentesAdatbazisba && cs != null) mentTermek(d, cs, dbK, ar)
+            if (d.mentesAdatbazisba && cs != null) mentTermek(d, cs, dbKartonAdat, ar)
 
             val meglevo = cs?.let { listDao.findActive(it) }
             if (meglevo != null) {

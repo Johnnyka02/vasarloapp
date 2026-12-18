@@ -27,4 +27,10 @@ class FormatTest {
         assertEquals(listOf("50"), splitQuery("50%_"))
         assertEquals(emptyList<String>(), splitQuery("  %% "))
     }
+
+    @Test fun mennyiseg_szoveg() {
+        assertEquals("16 db", mennyisegSzoveg(16, 1))
+        assertEquals("2 karton (24 db)", mennyisegSzoveg(24, 12))
+        assertEquals("1,5 karton (18 db)", mennyisegSzoveg(18, 12))
+    }
 }

@@ -40,8 +40,9 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
     var ar by remember { mutableStateOf(b?.arEff?.toString() ?: "") }
     var db by remember { mutableStateOf((b?.dbKartonEff ?: 1).toString()) }
     var ment by remember { mutableStateOf(false) }
+    var darabaru by remember { mutableStateOf(false) }
 
-    val dbK = dbKarton.toIntOrNull()?.takeIf { it > 0 } ?: 1
+    val dbK = if (darabaru) 1 else (dbKarton.toIntOrNull()?.takeIf { it > 0 } ?: 1)
     val mennyiseg = db.toIntOrNull() ?: 0
     val arFt = parseFt(ar)
 
@@ -66,6 +67,16 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
                     OutlinedTextField(ar, { ar = it }, label = { Text("Ár (Ft/db)") }, singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = darabaru,
+                        onCheckedChange = { on ->
+                            darabaru = on
+                            db = if (on) "1" else (dbKarton.toIntOrNull()?.takeIf { it > 0 } ?: 1).toString()
+                        },
+                    )
+                    Text("  Darabáru (darabra vásárlok, nincs karton)", modifier = Modifier.padding(start = 4.dp))
+                }
                 Text("Mennyiség (darab)", style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { db = (mennyiseg - dbK).coerceAtLeast(1).toString() }) { Text("−") }
@@ -74,7 +85,7 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
                     OutlinedButton(onClick = { db = (mennyiseg + dbK).toString() }) { Text("+") }
                 }
                 Text(
-                    "= ${kartonSzam(mennyiseg, dbK)} karton" + (arFt?.let { " · ${formatFt(it * mennyiseg)}" } ?: ""),
+                    "= ${mennyisegSzoveg(mennyiseg, dbK)}" + (arFt?.let { " · ${formatFt(it * mennyiseg)}" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -85,7 +96,7 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(Draft(b, cikkszam, nev, ean, dbKarton, ar, db, ment && cikkszam.isNotBlank())) }) {
+            Button(onClick = { onConfirm(Draft(b, cikkszam, nev, ean, dbKarton, ar, db, ment && cikkszam.isNotBlank(), darabaru)) }) {
                 Text("Hozzáadás a listához")
             }
         },
