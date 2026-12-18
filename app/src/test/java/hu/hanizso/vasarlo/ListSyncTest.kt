@@ -57,4 +57,26 @@ class ListSyncTest {
         assertEquals("", helyiIdo(""))
         assertEquals("", helyiIdo("nem idő"))
     }
+
+    @Test fun archivum_csoportositas_es_osszeg() {
+        val arr = JSONArray("""[
+          {"archivalva":"2026-12-18T19:00:00.000Z","id":"a","cikkszam":"001780","nev":"Dezodor","ean":"1","dbKarton":"12","ar":"1000","rendeltDb":"12","pipalva":"true","pipalta":"Apa"},
+          {"archivalva":"2026-12-18T19:00:00.000Z","id":"b","cikkszam":"","nev":"Szappan","ean":"","dbKarton":"1","ar":"","rendeltDb":"3","pipalva":"false"},
+          {"archivalva":"2026-12-10T10:00:00.000Z","id":"c","nev":"Régi","ean":"","dbKarton":"6","ar":"500","rendeltDb":"6","pipalva":"false"},
+          {"id":"x","nev":"időbélyeg nélkül"}
+        ]""")
+        val l = hu.hanizso.vasarlo.data.groupArchive(hu.hanizso.vasarlo.data.ArchiveParser.parse(arr))
+        assertEquals(2, l.size)
+        assertEquals("2026-12-18T19:00:00.000Z", l[0].archivalva) // legfrissebb elöl
+        assertEquals(2, l[0].tetelek.size)
+        assertEquals(12_000L, l[0].osszeg)     // az ár nélküli tétel nem számít bele
+        assertEquals(1, l[0].megvan)
+        assertEquals("001780", l[0].tetelek[0].cikkszam)
+        assertEquals(3_000L, l[1].osszeg)
+    }
+
+    @Test fun datum_formatum() {
+        assertEquals("2026. 12. 18. 20:41", helyiDatumIdo("2026-12-18T19:41:00.000Z", ZoneId.of("Europe/Budapest")))
+        assertEquals("nem idő", helyiDatumIdo("nem idő"))
+    }
 }

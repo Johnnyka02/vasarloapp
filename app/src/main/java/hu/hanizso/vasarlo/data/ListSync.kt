@@ -69,3 +69,49 @@ fun applyServerItem(server: ServerItem, hasPending: Boolean): ListItem? {
         sorrend = server.sorrend, modositva = server.modositva, torolve = server.torolve,
     )
 }
+
+/** Egy tétel az archivált listából (a Táblázat `Lista_archiv` lapja). */
+data class ArchivedItem(
+    val archivalva: String,
+    val cikkszam: String?,
+    val nev: String,
+    val ean: String,
+    val dbKarton: Int,
+    val ar: Long?,
+    val rendeltDb: Int,
+    val pipalva: Boolean,
+    val pipalta: String,
+)
+
+/** Egy archivált bevásárlás: az azonos időpontban archivált tételek. */
+data class ArchivedList(val archivalva: String, val tetelek: List<ArchivedItem>) {
+    val osszeg: Long get() = tetelek.sumOf { (it.ar ?: 0L) * it.rendeltDb }
+    val megvan: Int get() = tetelek.count { it.pipalva }
+}
+
+object ArchiveParser {
+    fun parse(arr: JSONArray): List<ArchivedItem> {
+        val out = ArrayList<ArchivedItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val t = o.s("archivalva")
+            if (t.isEmpty() || o.s("id").isEmpty()) continue
+            out.add(
+                ArchivedItem(
+                    archivalva = t, cikkszam = o.s("cikkszam").ifEmpty { null }, nev = o.s("nev"), ean = o.s("ean"),
+                    dbKarton = o.num("dbKarton")?.toInt()?.takeIf { it > 0 } ?: 1,
+                    ar = o.num("ar")?.let { Math.round(it) },
+                    rendeltDb = o.num("rendeltDb")?.toInt()?.takeIf { it > 0 } ?: 1,
+                    pipalva = o.bool("pipalva"), pipalta = o.s("pipalta"),
+                )
+            )
+        }
+        return out
+    }
+}
+
+/** Archivált tételek csoportosítása bevásárlásonként, a legfrissebb elöl. */
+fun groupArchive(items: List<ArchivedItem>): List<ArchivedList> =
+    items.groupBy { it.archivalva }
+        .map { (k, v) -> ArchivedList(k, v) }
+        .sortedByDescending { it.archivalva }

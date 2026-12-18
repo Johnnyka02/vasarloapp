@@ -20,7 +20,7 @@ function doPost(e) {
     var ops = {
       ping: opPing, setup: opSetup, catalog: opCatalog,
       listChanges: opListChanges, listUpsert: opListUpsert, listCheck: opListCheck,
-      listDelete: opListDelete, listClear: opListClear,
+      listDelete: opListDelete, listClear: opListClear, listArchive: opListArchive,
       productUpsert: opProductUpsert, syncPriceList: opSyncPriceList
     };
     if (!ops[req.op]) return kimenet_({ ok: false, hiba: 'Ismeretlen művelet' });
@@ -193,13 +193,23 @@ function opListClear() {
   var aktiv = l.rows.filter(function (r) { return !igaz(r.torolve); });
   if (aktiv.length) {
     var data = aktiv.map(function (r) { return [t].concat(LISTA_FEJLEC.map(function (k) { return r[k]; })); });
-    arch.getRange(arch.getLastRow() + 1, 1, data.length, data[0].length).setValues(data);
+    var cel = arch.getRange(arch.getLastRow() + 1, 1, data.length, data[0].length);
+    cel.setNumberFormat('@'); // szövegként: a vezető nullák (cikkszám, EAN) megmaradnak
+    cel.setValues(data);
   }
   // Soft-delete everything so the other phone learns about the clear through listChanges.
   var rev = kovRev_();
   l.rows.forEach(function (r) { r.torolve = true; r.modositva = t; r.rev = rev; });
   kiir_(l.sheet, LISTA_FEJLEC, l.rows);
   return { rev: rev, archivalt: aktiv.length };
+}
+
+// Az archivált listák (legfeljebb a legutóbbi `limit` sor); az app dátum szerint csoportosítja.
+function opListArchive(req) {
+  var rows = beolvas_(lap_(ARCHIV, ['archivalva'].concat(LISTA_FEJLEC)));
+  var limit = Number(req.limit || 1000);
+  if (rows.length > limit) rows = rows.slice(rows.length - limit);
+  return { tetelek: rows };
 }
 
 function opProductUpsert(req) {

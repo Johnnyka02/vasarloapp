@@ -35,3 +35,10 @@ fun helyiIdo(iso: String, zona: java.time.ZoneId = java.time.ZoneId.systemDefaul
     try {
         java.time.Instant.parse(iso).atZone(zona).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
     } catch (e: Exception) { "" }
+
+/** ISO időbélyeg (UTC) -> helyi "2026. 12. 18. 20:41"; érvénytelen bemenetre az eredeti szöveg. */
+fun helyiDatumIdo(iso: String, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
+    try {
+        val t = java.time.Instant.parse(iso).atZone(zona)
+        "%04d. %02d. %02d. %02d:%02d".format(t.year, t.monthValue, t.dayOfMonth, t.hour, t.minute)
+    } catch (e: Exception) { iso }

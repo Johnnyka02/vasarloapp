@@ -4,6 +4,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import hu.hanizso.vasarlo.data.AppDb
+import hu.hanizso.vasarlo.data.ArchiveParser
+import hu.hanizso.vasarlo.data.ArchivedList
+import hu.hanizso.vasarlo.data.SettingsStore
+import hu.hanizso.vasarlo.data.groupArchive
+import hu.hanizso.vasarlo.net.ApiClient
+import hu.hanizso.vasarlo.net.ApiException
 import hu.hanizso.vasarlo.data.ListItem
 import hu.hanizso.vasarlo.data.Product
 import hu.hanizso.vasarlo.data.normalizeSearch
@@ -40,6 +46,13 @@ data class Draft(
     val itemId: String? = null,
 )
 
+/** A korábbi (archivált) bevásárlások képernyőjének állapota. */
+data class ArchivUi(
+    val betolt: Boolean = false,
+    val hiba: String = "",
+    val listak: List<ArchivedList> = emptyList(),
+)
+
 /** A vonalkód-olvasás eredménye a katalógusban. */
 sealed interface Lookup {
     data class Talalatok(val lista: List<Product>) : Lookup
@@ -53,6 +66,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val listDao = db.list()
     private val sync = SyncManager(app)
     val syncAllapot: StateFlow<SyncState> = sync.state
+
+    private val _archiv = MutableStateFlow(ArchivUi())
+    val archiv: StateFlow<ArchivUi> = _archiv.asStateFlow()
+
+    /** Az archivált listák letöltése a Táblázatból (térerő kell hozzá). */
+    fun archivBetolt() {
+        viewModelScope.launch {
+            _archiv.value = _archiv.value.copy(betolt = true, hiba = "")
+            try {
+                val st = SettingsStore(getApplication())
+                if (!st.configured || !ApiClient.urlOk(st.url)) throw ApiException("Nincs beállítva a szinkron (Beállítások).")
+                val r = ApiClient(st.url, st.key).call("listArchive") { put("limit", 1500) }
+                _archiv.value = ArchivUi(listak = groupArchive(ArchiveParser.parse(r.getJSONArray("tetelek"))))
+            } catch (e: ApiException) {
+                _archiv.value = _archiv.value.copy(betolt = false, hiba = e.message ?: "Hiba")
+            } catch (e: Exception) {
+                _archiv.value = _archiv.value.copy(betolt = false, hiba = "Váratlan hiba: ${e.message}")
+            }
+        }
+    }
 
     /** Egy szinkron-kör azonnal (helyi változtatás után). */
     private fun kick() { viewModelScope.launch { sync.syncOnce() } }

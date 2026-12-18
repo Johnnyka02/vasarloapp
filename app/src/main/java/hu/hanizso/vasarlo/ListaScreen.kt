@@ -43,6 +43,11 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     val lista by vm.lista.collectAsState()
     val sync by vm.syncAllapot.collectAsState()
     var megerosit by remember { mutableStateOf(false) }
+    var archivNezet by remember { mutableStateOf(false) }
+    if (archivNezet) {
+        ArchivScreen(vm, onBack = { archivNezet = false }, modifier = modifier)
+        return
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Amíg a lista nyitva van és az app előtérben, kb. 3 mp-enként szinkronizál.
     LaunchedEffect(lifecycle) {
@@ -74,7 +79,10 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
         }
         Text("$megvan/${lista.size} megvan · Végösszeg: ${formatFt(osszes)}", style = MaterialTheme.typography.titleMedium)
         if (arNelkul > 0) Text("$arNelkul tételnek nincs ára, a végösszegbe nem számít bele.", color = Narancs)
-        OutlinedButton(onClick = { megerosit = true }, enabled = lista.isNotEmpty()) { Text("Új bevásárlás") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { megerosit = true }, enabled = lista.isNotEmpty()) { Text("Új bevásárlás") }
+            OutlinedButton(onClick = { archivNezet = true }) { Text("Korábbi vásárlások") }
+        }
         if (lista.isEmpty()) Text("A lista üres. Keress a Kereső fülön, vagy olvass be egy vonalkódot.")
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(lista, key = { it.id }) { it ->
