@@ -27,5 +27,13 @@ class SettingsStore(ctx: Context) {
         get() = prefs.getFloat("betu", 1.0f)
         set(v) = prefs.edit().putFloat("betu", v).apply()
 
+    /** A legutóbb letöltött SZERVER-sor módosítási ideje (a helyi szerkesztések nem számítanak). */
+    var catalogSince: String
+        get() = prefs.getString("katalogSince", "") ?: ""
+        set(v) = prefs.edit().putString("katalogSince", v).apply()
+    var arlistaInfo: String
+        get() = prefs.getString("arlistaInfo", "") ?: ""
+        set(v) = prefs.edit().putString("arlistaInfo", v).apply()
+
     val configured get() = url.isNotEmpty() && key.isNotEmpty()
 }

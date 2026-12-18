@@ -14,7 +14,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,11 +53,14 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val vm: SettingsViewModel by viewModels()
+    private val app: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val ui by vm.ui.collectAsState()
+            val editor by app.editor.collectAsState()
+            val lookup by app.lookup.collectAsState()
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, d.fontScale * ui.fontScale)) {
                 MaterialTheme {
@@ -63,13 +69,52 @@ class MainActivity : ComponentActivity() {
                         bottomBar = {
                             NavigationBar {
                                 NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Text("📷") }, label = { Text("Olvasás") })
-                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("⚙️") }, label = { Text("Beállítások") })
+                                NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Text("🔍") }, label = { Text("Kereső") })
+                                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Text("🛒") }, label = { Text("Lista") })
+                                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Text("⚙️") }, label = { Text("Beállítások") })
                             }
                         },
                     ) { inner ->
                         Surface(Modifier.fillMaxSize().padding(inner)) {
-                            if (tab == 0) ScanScreen() else SettingsScreen(vm)
+                            when (tab) {
+                                0 -> ScanScreen(onCode = app::onScanned)
+                                1 -> KeresoScreen(app, vm)
+                                2 -> ListaScreen(app, vm)
+                                else -> SettingsScreen(vm)
+                            }
                         }
+                    }
+
+                    editor?.let { t ->
+                        ProductEditor(t, onDismiss = { app.openEditor(null) }, onConfirm = app::hozzaad)
+                    }
+                    when (val l = lookup) {
+                        is Lookup.NincsMeg -> AlertDialog(
+                            onDismissRequest = app::closeLookup,
+                            title = { Text("Nincs a katalógusban") },
+                            text = { Text("Az EAN ${l.ean} nem szerepel az adatbázisban. Felveszed új termékként?") },
+                            confirmButton = {
+                                Button(onClick = { app.closeLookup(); app.openEditor(EditorTarget(null, l.ean)) }) { Text("Új termék") }
+                            },
+                            dismissButton = { TextButton(onClick = app::closeLookup) { Text("Mégse") } },
+                        )
+                        is Lookup.Talalatok -> AlertDialog(
+                            onDismissRequest = app::closeLookup,
+                            title = { Text("Több találat ezzel az EAN-nal") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    l.lista.forEach { p ->
+                                        OutlinedButton(
+                                            onClick = { app.closeLookup(); app.openEditor(EditorTarget(p)) },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) { Text("${p.nevEff} (${p.cikkszam})") }
+                                    }
+                                }
+                            },
+                            confirmButton = {},
+                            dismissButton = { TextButton(onClick = app::closeLookup) { Text("Mégse") } },
+                        )
+                        null -> {}
                     }
                 }
             }
@@ -81,7 +126,7 @@ private data class Beolvasas(val kod: String, val ido: String, val forras: Strin
 
 /** Az 1. mérföldkő képernyője: kamerás vonalkód-olvasás + kézi/Bluetooth bevitel, az utolsó olvasatok listája. */
 @Composable
-private fun ScanScreen() {
+private fun ScanScreen(onCode: (String) -> Unit) {
     val ctx = LocalContext.current
     val feedback = remember { Feedback(ctx) }
     val lista = remember { mutableStateListOf<Beolvasas>() }
@@ -93,6 +138,7 @@ private fun ScanScreen() {
         if (kod.isEmpty()) return
         feedback.play(true)
         lista.add(0, Beolvasas(kod, fmt.format(Date()), forras))
+        onCode(kod)
     }
 
     Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -34,7 +34,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val store = SettingsStore(app)
     private val dao = AppDb.get(app).products()
     private val _ui = MutableStateFlow(
-        SettingsUi(url = store.url, key = store.key, phoneName = store.phoneName, fontScale = store.fontScale)
+        SettingsUi(
+            url = store.url, key = store.key, phoneName = store.phoneName, fontScale = store.fontScale,
+            arlista = store.arlistaInfo,
+        )
     )
     val ui: StateFlow<SettingsUi> = _ui.asStateFlow()
 
@@ -86,22 +89,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val drive = r.optJSONObject("driveLegfrissebb")
         val ujabb = if (drive != null && fajl.isNotEmpty() && ujabbArlistaVan(drive.optString("datum"), fajl))
             "Újabb árlista van a Drive-on (${drive.optString("datum")}), még nincs beolvasva." else ""
-        _ui.update {
-            it.copy(
-                status = "Kapcsolat rendben ✓",
-                hiba = false,
-                arlista = if (fajl.isEmpty()) "Még nincs beolvasott árlista." else "Árlista: $fajl · beolvasva: ${ideje.take(16).replace('T', ' ')} (UTC)",
-                ujabbArlista = ujabb,
-            )
-        }
+        val info = if (fajl.isEmpty()) "Még nincs beolvasott árlista." else "Árlista: $fajl · beolvasva: ${ideje.take(16).replace('T', ' ')} (UTC)"
+        store.arlistaInfo = info
+        _ui.update { it.copy(status = "Kapcsolat rendben ✓", hiba = false, arlista = info, ujabbArlista = ujabb) }
     }
 
     /** Teljes (első alkalommal) vagy inkrementális katalógus-letöltés a Táblázatból. */
     fun katalogFrissit() = run { c ->
-        val since = if (dao.count() == 0) null else dao.maxModositva()
+        val since = if (dao.count() == 0) null else store.catalogSince.ifEmpty { null }
         val r = c.call("catalog") { if (since != null) put("since", since) }
         val lista = KatalogusParser.parse(r.getJSONArray("termekek"))
         lista.chunked(500).forEach { dao.upsertAll(it) }
+        lista.maxOfOrNull { it.modositva }?.let { if (it > store.catalogSince) store.catalogSince = it }
         _ui.update {
             it.copy(
                 status = if (since == null) "Katalógus letöltve: ${lista.size} termék ✓" else "Katalógus frissítve: ${lista.size} változott termék ✓",

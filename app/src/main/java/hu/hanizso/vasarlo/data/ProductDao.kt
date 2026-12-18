@@ -19,4 +19,18 @@ interface ProductDao {
 
     @Query("SELECT MAX(modositva) FROM termek")
     suspend fun maxModositva(): String?
+
+    /** Legfeljebb 3 keresőszó (az üres szó mindent elfogad); a pontos cikkszám/EAN találat elöl. */
+    @Query(
+        "SELECT * FROM termek WHERE kereso LIKE '%' || :a || '%' AND kereso LIKE '%' || :b || '%' " +
+            "AND kereso LIKE '%' || :c || '%' " +
+            "ORDER BY (cikkszam = :a OR ean = :a OR keziEan = :a) DESC, aktualis DESC, nev LIMIT 60"
+    )
+    suspend fun search(a: String, b: String, c: String): List<Product>
+
+    @Query("SELECT * FROM termek WHERE ean = :ean OR keziEan = :ean ORDER BY aktualis DESC")
+    suspend fun byEan(ean: String): List<Product>
+
+    @Query("SELECT * FROM termek WHERE cikkszam = :cikkszam")
+    suspend fun byCikkszam(cikkszam: String): Product?
 }

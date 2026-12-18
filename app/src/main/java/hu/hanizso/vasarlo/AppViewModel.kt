@@ -1,0 +1,159 @@
+package hu.hanizso.vasarlo
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import hu.hanizso.vasarlo.data.AppDb
+import hu.hanizso.vasarlo.data.ListItem
+import hu.hanizso.vasarlo.data.Product
+import hu.hanizso.vasarlo.data.normalizeSearch
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.util.UUID
+
+/** Mit szerkesszen a kártya: egy meglévő termék, vagy új (opcionálisan előtöltött EAN-nal). */
+data class EditorTarget(val base: Product?, val ean: String = "")
+
+/** A kártyán szerkesztett értékek (szövegként, hogy a beírás közben ne vesszen el semmi). */
+data class Draft(
+    val base: Product?,
+    val cikkszam: String,
+    val nev: String,
+    val ean: String,
+    val dbKarton: String,
+    val ar: String,
+    val db: String,
+    val mentesAdatbazisba: Boolean,
+)
+
+/** A vonalkód-olvasás eredménye a katalógusban. */
+sealed interface Lookup {
+    data class Talalatok(val lista: List<Product>) : Lookup
+    data class NincsMeg(val ean: String) : Lookup
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val db = AppDb.get(app)
+    private val products = db.products()
+    private val listDao = db.list()
+
+    val query = MutableStateFlow("")
+    val results: StateFlow<List<Product>> = query.mapLatest { q ->
+        val t = splitQuery(q)
+        if (t.isEmpty()) emptyList() else products.search(t[0], t.getOrElse(1) { "" }, t.getOrElse(2) { "" })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val lista: StateFlow<List<ListItem>> = listDao.observeActive()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _editor = MutableStateFlow<EditorTarget?>(null)
+    val editor: StateFlow<EditorTarget?> = _editor.asStateFlow()
+    private val _lookup = MutableStateFlow<Lookup?>(null)
+    val lookup: StateFlow<Lookup?> = _lookup.asStateFlow()
+
+    fun setQuery(q: String) { query.value = q }
+    fun openEditor(t: EditorTarget?) { _editor.value = t }
+    fun closeLookup() { _lookup.value = null }
+
+    /** Kamerás/kézi/Bluetooth kód: katalógus-keresés EAN alapján. Nyitott ablak alatt új olvasatot nem fogad. */
+    fun onScanned(code: String) {
+        if (_editor.value != null || _lookup.value != null) return
+        viewModelScope.launch {
+            val found = products.byEan(code)
+            when (found.size) {
+                0 -> _lookup.value = Lookup.NincsMeg(code)
+                1 -> _editor.value = EditorTarget(found[0])
+                else -> _lookup.value = Lookup.Talalatok(found) // dupla EAN: a felhasználó választ
+            }
+        }
+    }
+
+    fun setQty(item: ListItem, db: Int) {
+        if (db < 1) return
+        viewModelScope.launch { listDao.update(item.copy(rendeltDb = db, modositva = now())) }
+    }
+
+    fun delete(item: ListItem) {
+        viewModelScope.launch { listDao.update(item.copy(torolve = true, modositva = now())) }
+    }
+
+    fun togglePipa(item: ListItem, phoneName: String) {
+        viewModelScope.launch {
+            val ki = !item.pipalva
+            listDao.update(
+                item.copy(
+                    pipalva = ki, pipalta = if (ki) phoneName else "",
+                    pipaltaIdo = if (ki) now() else "", modositva = now(),
+                )
+            )
+        }
+    }
+
+    /** Hozzáadás a listához; ha a termék már rajta van, a mennyiséget növeli. */
+    fun hozzaad(d: Draft) {
+        viewModelScope.launch {
+            val dbK = d.dbKarton.trim().toIntOrNull()?.takeIf { it > 0 } ?: 1
+            val ar = parseFt(d.ar)
+            val mennyiseg = d.db.trim().toIntOrNull()?.takeIf { it > 0 } ?: dbK
+            val cs = d.cikkszam.trim().ifEmpty { null }
+
+            if (d.mentesAdatbazisba && cs != null) mentTermek(d, cs, dbK, ar)
+
+            val meglevo = cs?.let { listDao.findActive(it) }
+            if (meglevo != null) {
+                listDao.update(meglevo.copy(rendeltDb = meglevo.rendeltDb + mennyiseg, modositva = now()))
+            } else {
+                listDao.insert(
+                    ListItem(
+                        id = UUID.randomUUID().toString(), cikkszam = cs, nev = d.nev.trim().ifEmpty { "(névtelen)" },
+                        ean = d.ean.trim(), dbKarton = dbK, ar = ar, rendeltDb = mennyiseg,
+                        sorrend = System.currentTimeMillis(), modositva = now(),
+                    )
+                )
+            }
+            _editor.value = null
+        }
+    }
+
+    /** A kártyán javított adatot a termék kézi felülírás-mezőibe (kezi_*) tesszük; a feltöltés a szinkronnal jön (5. lépés). */
+    private suspend fun mentTermek(d: Draft, cs: String, dbK: Int, ar: Long?) {
+        val nev = d.nev.trim()
+        val ean = d.ean.trim()
+        val t = now()
+        val b = d.base
+        val p = if (b == null) {
+            Product(
+                cikkszam = cs, nev = nev, ean = ean, dbKarton = dbK, kartonRaklap = null, ar = ar, keszlet = "",
+                keziNev = null, keziEan = null, keziDbKarton = null, keziAr = null, elozoAr = null,
+                aktualis = true, utolsoArlista = "", forras = "kezi", modositva = t,
+                kereso = normalizeSearch("$cs $nev $ean"),
+            )
+        } else {
+            val np = b.copy(
+                keziNev = if (nev != b.nevEff) nev else b.keziNev,
+                keziEan = if (ean != b.eanEff) ean else b.keziEan,
+                keziDbKarton = if (dbK != b.dbKartonEff) dbK else b.keziDbKarton,
+                keziAr = if (ar != null && ar != b.arEff) ar else b.keziAr,
+                modositva = t,
+            )
+            np.copy(kereso = normalizeSearch("${np.cikkszam} ${np.nevEff} ${np.eanEff} ${np.nev} ${np.ean}"))
+        }
+        products.upsertAll(listOf(p))
+    }
+
+    private fun now(): String = Instant.now().toString()
+}
+
+/** "1 549", "1549 Ft", "1549,4" -> 1549; üres vagy érvénytelen -> null. */
+fun parseFt(s: String): Long? {
+    val t = s.replace(Regex("[\\s ]|Ft", RegexOption.IGNORE_CASE), "").replace(',', '.')
+    return t.toDoubleOrNull()?.let { Math.round(it) }
+}
