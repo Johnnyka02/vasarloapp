@@ -41,4 +41,7 @@ interface ListDao {
 
     @Update
     suspend fun update(item: ListItem)
+
+    @Query("SELECT * FROM lista WHERE id = :id")
+    suspend fun get(id: String): ListItem?
 }

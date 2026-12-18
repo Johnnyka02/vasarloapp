@@ -29,3 +29,9 @@ fun mennyisegSzoveg(db: Int, dbKarton: Int): String =
 
 /** Kedvezmény százalékban, egész forintra kerekítve (fél felfelé): 999 Ft -5% = 949 Ft. */
 fun kedvezmenyesAr(ar: Long, szazalek: Int): Long = (ar * (100 - szazalek) + 50) / 100
+
+/** ISO időbélyeg (UTC) -> helyi "HH:mm"; érvénytelen vagy üres bemenetre üres szöveg. */
+fun helyiIdo(iso: String, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): String =
+    try {
+        java.time.Instant.parse(iso).atZone(zona).toLocalTime().let { "%02d:%02d".format(it.hour, it.minute) }
+    } catch (e: Exception) { "" }

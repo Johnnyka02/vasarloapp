@@ -13,11 +13,6 @@ class ApiException(message: String) : Exception(message)
 
 /** Az Apps Script webalkalmazás hívója (egyetlen `doPost`, JSON). Az URL és a kulcs a Beállításokból jön. */
 class ApiClient(private val url: String, private val key: String) {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(120, TimeUnit.SECONDS)
-        .build()
-
     suspend fun call(op: String, params: JSONObject.() -> Unit = {}): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject().apply { put("key", key); put("op", op); params() }
         val req = Request.Builder().url(url)
@@ -31,6 +26,12 @@ class ApiClient(private val url: String, private val key: String) {
     }
 
     companion object {
+        // Egy közös kliens (kapcsolat-újrahasznosítás): a lista 3 mp-enként kérdez.
+        private val http = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .build()
+
         /** A válasz értelmezése; külön függvény, hogy tesztelhető legyen. */
         fun parseResponse(text: String): JSONObject {
             val o = try { JSONObject(text) } catch (e: Exception) {

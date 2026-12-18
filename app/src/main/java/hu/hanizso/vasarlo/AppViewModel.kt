@@ -48,6 +48,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val db = AppDb.get(app)
     private val products = db.products()
     private val listDao = db.list()
+    private val sync = SyncManager(app)
+    val syncAllapot: StateFlow<SyncState> = sync.state
+
+    /** Egy szinkron-kör azonnal (helyi változtatás után). */
+    private fun kick() { viewModelScope.launch { sync.syncOnce() } }
+
+    /** A Lista képernyő hívja 3 mp-enként, amíg látszik. */
+    suspend fun szinkronKor() = sync.syncOnce()
 
     val query = MutableStateFlow("")
     val results: StateFlow<List<Product>> = query.mapLatest { q ->
@@ -82,11 +90,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setQty(item: ListItem, db: Int) {
         if (db < 1) return
-        viewModelScope.launch { listDao.update(item.copy(rendeltDb = db, modositva = now())) }
+        viewModelScope.launch {
+            listDao.update(item.copy(rendeltDb = db, modositva = now()))
+            sync.enqueue("UPSERT", item.id); kick()
+        }
     }
 
     fun delete(item: ListItem) {
-        viewModelScope.launch { listDao.update(item.copy(torolve = true, modositva = now())) }
+        viewModelScope.launch {
+            listDao.update(item.copy(torolve = true, modositva = now()))
+            sync.enqueue("DELETE", item.id); kick()
+        }
     }
 
     fun togglePipa(item: ListItem, phoneName: String) {
@@ -98,6 +112,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     pipaltaIdo = if (ki) now() else "", modositva = now(),
                 )
             )
+            sync.enqueue("CHECK", item.id); kick()
         }
     }
 
@@ -115,15 +130,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val meglevo = cs?.let { listDao.findActive(it) }
             if (meglevo != null) {
                 listDao.update(meglevo.copy(rendeltDb = meglevo.rendeltDb + mennyiseg, modositva = now()))
+                sync.enqueue("UPSERT", meglevo.id)
             } else {
-                listDao.insert(
-                    ListItem(
+                val uj = ListItem(
                         id = UUID.randomUUID().toString(), cikkszam = cs, nev = d.nev.trim().ifEmpty { "(névtelen)" },
                         ean = d.ean.trim(), dbKarton = dbK, ar = ar, rendeltDb = mennyiseg,
                         sorrend = System.currentTimeMillis(), modositva = now(),
                     )
-                )
+                listDao.insert(uj)
+                sync.enqueue("UPSERT", uj.id)
             }
+            kick()
             _editor.value = null
         }
     }

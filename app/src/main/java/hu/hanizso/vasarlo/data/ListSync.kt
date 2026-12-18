@@ -1,0 +1,71 @@
+package hu.hanizso.vasarlo.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** A Táblázat `Lista` lapjának egy sora, ahogy a `listChanges` visszaadja (a cellák szövegként is jöhetnek). */
+data class ServerItem(
+    val id: String,
+    val cikkszam: String?,
+    val nev: String,
+    val ean: String,
+    val dbKarton: Int,
+    val ar: Long?,
+    val rendeltDb: Int,
+    val pipalva: Boolean,
+    val pipalta: String,
+    val pipaltaIdo: String,
+    val sorrend: Long,
+    val modositva: String,
+    val torolve: Boolean,
+    val rev: Long,
+)
+
+private fun JSONObject.s(k: String) = if (isNull(k)) "" else opt(k)?.toString()?.trim() ?: ""
+private fun JSONObject.num(k: String): Double? = s(k).replace(',', '.').toDoubleOrNull()
+private fun JSONObject.bool(k: String) = s(k).equals("true", ignoreCase = true)
+
+object ListeParser {
+    fun parse(arr: JSONArray): List<ServerItem> {
+        val out = ArrayList<ServerItem>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val id = o.s("id")
+            if (id.isEmpty()) continue
+            out.add(
+                ServerItem(
+                    id = id,
+                    cikkszam = o.s("cikkszam").ifEmpty { null },
+                    nev = o.s("nev"),
+                    ean = o.s("ean"),
+                    dbKarton = o.num("dbKarton")?.toInt()?.takeIf { it > 0 } ?: 1,
+                    ar = o.num("ar")?.let { Math.round(it) },
+                    rendeltDb = o.num("rendeltDb")?.toInt()?.takeIf { it > 0 } ?: 1,
+                    pipalva = o.bool("pipalva"),
+                    pipalta = o.s("pipalta"),
+                    pipaltaIdo = o.s("pipaltaIdo"),
+                    sorrend = o.num("sorrend")?.toLong() ?: 0L,
+                    modositva = o.s("modositva"),
+                    torolve = o.bool("torolve"),
+                    rev = o.num("rev")?.toLong() ?: 0L,
+                )
+            )
+        }
+        return out
+    }
+}
+
+/**
+ * Egy szerverről jött sor beépítése a helyi listába. Ha a tételhez még van el nem küldött helyi
+ * változtatás, a helyi állapot marad (a küldés után a következő lekérdezés úgyis visszahozza).
+ * Visszatérés: a helyben eltárolandó tétel, vagy null (nincs teendő).
+ */
+fun applyServerItem(server: ServerItem, hasPending: Boolean): ListItem? {
+    if (hasPending) return null
+    return ListItem(
+        id = server.id, cikkszam = server.cikkszam, nev = server.nev, ean = server.ean,
+        dbKarton = server.dbKarton, ar = server.ar, rendeltDb = server.rendeltDb,
+        pipalva = server.pipalva, pipalta = server.pipalta, pipaltaIdo = server.pipaltaIdo,
+        sorrend = server.sorrend, modositva = server.modositva, torolve = server.torolve,
+    )
+}

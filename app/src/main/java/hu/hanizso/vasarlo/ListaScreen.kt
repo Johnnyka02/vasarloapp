@@ -15,6 +15,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -29,6 +34,14 @@ private val Vilagospiros = Color(0xFFFFDAD6)
 @Composable
 fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifier = Modifier) {
     val lista by vm.lista.collectAsState()
+    val sync by vm.syncAllapot.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Amíg a lista nyitva van és az app előtérben, kb. 3 mp-enként szinkronizál.
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) { vm.szinkronKor(); delay(3000) }
+        }
+    }
     val s by settings.ui.collectAsState()
     val osszes = lista.sumOf { (it.ar ?: 0L) * it.rendeltDb }
     val arNelkul = lista.count { it.ar == null }
@@ -36,6 +49,12 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
 
     Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Lista", style = MaterialTheme.typography.titleLarge)
+        if (sync.uzenet.isNotEmpty()) {
+            Text(
+                sync.uzenet, style = MaterialTheme.typography.bodySmall,
+                color = if (sync.rendben) MaterialTheme.colorScheme.primary else Narancs,
+            )
+        }
         Text("$megvan/${lista.size} megvan · Végösszeg: ${formatFt(osszes)}", style = MaterialTheme.typography.titleMedium)
         if (arNelkul > 0) Text("$arNelkul tételnek nincs ára, a végösszegbe nem számít bele.", color = Narancs)
         if (lista.isEmpty()) Text("A lista üres. Keress a Kereső fülön, vagy olvass be egy vonalkódot.")
@@ -54,7 +73,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                             mennyisegSzoveg(it.rendeltDb, it.dbKarton) +
                                 (it.ar?.let { a -> " × ${formatFt(a)} = ${formatFt(a * it.rendeltDb)}" } ?: " · nincs ár"),
                         )
-                        if (it.pipalva) Text("${it.pipalta}, ${it.pipaltaIdo.drop(11).take(5)} (UTC)", style = MaterialTheme.typography.bodySmall)
+                        if (it.pipalva) Text("${it.pipalta}, ${helyiIdo(it.pipaltaIdo)}", style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb - it.dbKarton) }, enabled = it.rendeltDb > it.dbKarton) { Text(if (it.dbKarton <= 1) "− 1 db" else "− karton") }
                             OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb + it.dbKarton) }) { Text(if (it.dbKarton <= 1) "+ 1 db" else "+ karton") }

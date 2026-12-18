@@ -35,5 +35,10 @@ class SettingsStore(ctx: Context) {
         get() = prefs.getString("arlistaInfo", "") ?: ""
         set(v) = prefs.edit().putString("arlistaInfo", v).apply()
 
+    /** A listából utoljára megkapott szerver-`rev` (a `listChanges` ettől kér különbséget). */
+    var listRev: Long
+        get() = prefs.getLong("listRev", 0L)
+        set(v) = prefs.edit().putLong("listRev", v).apply()
+
     val configured get() = url.isNotEmpty() && key.isNotEmpty()
 }
