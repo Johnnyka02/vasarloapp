@@ -74,5 +74,22 @@ fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
             valueRange = 0.8f..1.6f, steps = 7,
         )
         Text("Így néz ki a szöveg ezen a betűméreten (${(ui.fontScale * 100).toInt()}%).")
+
+        Text("App frissítése", style = MaterialTheme.typography.titleMedium)
+        Text("Telepített verzió: ${ui.verzio}")
+        OutlinedButton(onClick = vm::frissitesKeres, enabled = !ui.frissBusy, modifier = Modifier.fillMaxWidth()) {
+            Text("Frissítés keresése")
+        }
+        if (ui.ujRelease != null) {
+            Button(onClick = vm::frissitesTelepit, enabled = !ui.frissBusy, modifier = Modifier.fillMaxWidth()) {
+                Text("Letöltés és telepítés (${ui.ujRelease!!.tag})")
+            }
+        }
+        if (ui.frissStatus.isNotEmpty()) {
+            Text(
+                ui.frissStatus,
+                color = if (ui.frissHiba) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }

@@ -1,6 +1,11 @@
 package hu.hanizso.vasarlo
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import hu.hanizso.vasarlo.data.AppDb
@@ -9,6 +14,8 @@ import hu.hanizso.vasarlo.data.SettingsStore
 import hu.hanizso.vasarlo.data.ujabbArlistaVan
 import hu.hanizso.vasarlo.net.ApiClient
 import hu.hanizso.vasarlo.net.ApiException
+import hu.hanizso.vasarlo.net.Release
+import hu.hanizso.vasarlo.net.Updater
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +35,12 @@ data class SettingsUi(
     val arlista: String = "",
     val ujabbArlista: String = "",
     val termekSzam: Int = 0,
+    /** App-frissítés. */
+    val verzio: String = "",
+    val frissStatus: String = "",
+    val frissHiba: Boolean = false,
+    val frissBusy: Boolean = false,
+    val ujRelease: Release? = null,
 )
 
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
@@ -41,7 +54,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     )
     val ui: StateFlow<SettingsUi> = _ui.asStateFlow()
 
+    private val updater = Updater()
+    private val appCtx get() = getApplication<Application>()
+
+    private fun pkgInfo() = appCtx.packageManager.getPackageInfo(appCtx.packageName, 0)
+    private fun telepitettBuild(): Int = pkgInfo().longVersionCode.toInt()
+
     init {
+        _ui.update { it.copy(verzio = pkgInfo().versionName ?: "?") }
         viewModelScope.launch { dao.countFlow().collect { n -> _ui.update { it.copy(termekSzam = n) } } }
     }
 
@@ -106,6 +126,72 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 status = if (since == null) "Katalógus letöltve: ${lista.size} termék ✓" else "Katalógus frissítve: ${lista.size} változott termék ✓",
                 hiba = false,
             )
+        }
+    }
+
+    // ---------- App-frissítés (GitHub Releases) ----------
+
+    fun frissitesKeres() {
+        viewModelScope.launch {
+            _ui.update { it.copy(frissBusy = true, frissStatus = "Keresem az új verziót…", frissHiba = false, ujRelease = null) }
+            try {
+                val r = updater.legfrissebb()
+                _ui.update {
+                    when {
+                        r == null -> it.copy(frissStatus = "Még nincs kiadott verzió.", frissHiba = false)
+                        r.build > telepitettBuild() -> it.copy(
+                            ujRelease = r,
+                            frissStatus = "Új verzió érhető el: ${r.tag} (${r.meret / 1_000_000} MB).",
+                        )
+                        else -> it.copy(frissStatus = "A legfrissebb verziót használod (${r.tag}) ✓")
+                    }
+                }
+            } catch (e: ApiException) {
+                _ui.update { it.copy(frissStatus = e.message ?: "Hiba", frissHiba = true) }
+            } catch (e: Exception) {
+                _ui.update { it.copy(frissStatus = "Váratlan hiba: ${e.message}", frissHiba = true) }
+            } finally {
+                _ui.update { it.copy(frissBusy = false) }
+            }
+        }
+    }
+
+    fun frissitesTelepit() {
+        val r = _ui.value.ujRelease ?: return
+        // Az Android csak akkor enged telepíteni, ha az app kapott engedélyt az ismeretlen forrásból telepítésre.
+        if (!appCtx.packageManager.canRequestPackageInstalls()) {
+            _ui.update {
+                it.copy(
+                    frissStatus = "Engedélyezd a telepítést ennél az appnál a megnyíló beállításokban, majd térj vissza, és nyomd meg újra a gombot.",
+                    frissHiba = true,
+                )
+            }
+            appCtx.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${appCtx.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            return
+        }
+        viewModelScope.launch {
+            _ui.update { it.copy(frissBusy = true, frissHiba = false, frissStatus = "Letöltés: 0%") }
+            try {
+                val f = updater.letolt(r, File(appCtx.cacheDir, "updates/vasarloapp.apk")) { p ->
+                    _ui.update { it.copy(frissStatus = "Letöltés: $p%") }
+                }
+                val uri = FileProvider.getUriForFile(appCtx, "${appCtx.packageName}.fileprovider", f)
+                appCtx.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+                _ui.update { it.copy(frissStatus = "A telepítés elindult: hagyd jóvá a megjelenő ablakban.") }
+            } catch (e: ApiException) {
+                _ui.update { it.copy(frissStatus = e.message ?: "Hiba", frissHiba = true) }
+            } catch (e: Exception) {
+                _ui.update { it.copy(frissStatus = "Váratlan hiba: ${e.message}", frissHiba = true) }
+            } finally {
+                _ui.update { it.copy(frissBusy = false) }
+            }
         }
     }
 }
