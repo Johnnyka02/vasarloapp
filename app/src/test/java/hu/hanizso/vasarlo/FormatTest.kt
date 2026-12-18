@@ -33,4 +33,11 @@ class FormatTest {
         assertEquals("2 karton (24 db)", mennyisegSzoveg(24, 12))
         assertEquals("1,5 karton (18 db)", mennyisegSzoveg(18, 12))
     }
+
+    @Test fun kedvezmeny() {
+        assertEquals(949L, kedvezmenyesAr(999, 5))   // 949,05
+        assertEquals(1472L, kedvezmenyesAr(1549, 5)) // 1471,55 -> 1472
+        assertEquals(0L, kedvezmenyesAr(0, 5))
+        assertEquals(95L, kedvezmenyesAr(100, 5))
+    }
 }

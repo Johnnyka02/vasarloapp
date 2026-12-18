@@ -41,6 +41,8 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
     var db by remember { mutableStateOf((b?.dbKartonEff ?: 1).toString()) }
     var ment by remember { mutableStateOf(false) }
     var darabaru by remember { mutableStateOf(false) }
+    // -5% kedvezmény darabáru esetén: a gombot a felhasználó nyomja meg, ha aktuális. Az eredeti ár megmarad.
+    var eredetiAr by remember { mutableStateOf<String?>(null) }
 
     val dbK = if (darabaru) 1 else (dbKarton.toIntOrNull()?.takeIf { it > 0 } ?: 1)
     val mennyiseg = db.toIntOrNull() ?: 0
@@ -72,10 +74,23 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
                         checked = darabaru,
                         onCheckedChange = { on ->
                             darabaru = on
+                            if (!on) eredetiAr?.let { ar = it; eredetiAr = null } // kedvezmény vissza
                             db = if (on) "1" else (dbKarton.toIntOrNull()?.takeIf { it > 0 } ?: 1).toString()
                         },
                     )
                     Text("  Darabáru (darabra vásárlok, nincs karton)", modifier = Modifier.padding(start = 4.dp))
+                }
+                if (darabaru) {
+                    val kedv = eredetiAr != null
+                    OutlinedButton(
+                        onClick = {
+                            val e = eredetiAr
+                            if (e != null) { ar = e; eredetiAr = null }
+                            else parseFt(ar)?.let { eredetiAr = ar; ar = kedvezmenyesAr(it, 5).toString() }
+                        },
+                        enabled = kedv || arFt != null,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (kedv) "−5% alkalmazva (eredeti: ${eredetiAr?.let { parseFt(it)?.let(::formatFt) }}), koppints a visszavonáshoz" else "−5%") }
                 }
                 Text("Mennyiség (darab)", style = MaterialTheme.typography.titleSmall)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,7 +111,7 @@ fun ProductEditor(target: EditorTarget, onDismiss: () -> Unit, onConfirm: (Draft
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(Draft(b, cikkszam, nev, ean, dbKarton, ar, db, ment && cikkszam.isNotBlank(), darabaru)) }) {
+            Button(onClick = { onConfirm(Draft(b, cikkszam, nev, ean, dbKarton, ar, db, ment && cikkszam.isNotBlank(), darabaru, eredetiAr ?: ar)) }) {
                 Text("Hozzáadás a listához")
             }
         },

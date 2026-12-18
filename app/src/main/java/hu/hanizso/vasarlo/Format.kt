@@ -26,3 +26,6 @@ fun splitQuery(q: String): List<String> =
 /** Mennyiség szövegesen: darabáru (1 db/karton) esetén "16 db", egyébként "1,5 karton (18 db)". */
 fun mennyisegSzoveg(db: Int, dbKarton: Int): String =
     if (dbKarton <= 1) "$db db" else "${kartonSzam(db, dbKarton)} karton ($db db)"
+
+/** Kedvezmény százalékban, egész forintra kerekítve (fél felfelé): 999 Ft -5% = 949 Ft. */
+fun kedvezmenyesAr(ar: Long, szazalek: Int): Long = (ar * (100 - szazalek) + 50) / 100

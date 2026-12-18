@@ -33,6 +33,8 @@ data class Draft(
     val mentesAdatbazisba: Boolean,
     /** Darabáru: darabra vásárol, nincs karton (a listatételen 1 db/karton). */
     val darabaru: Boolean = false,
+    /** Az adatbázisba mentendő ár (a kedvezmény előtti); üres: az `ar` mező értéke. */
+    val adatbazisAr: String? = null,
 )
 
 /** A vonalkód-olvasás eredménye a katalógusban. */
@@ -108,7 +110,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val mennyiseg = d.db.trim().toIntOrNull()?.takeIf { it > 0 } ?: dbK
             val cs = d.cikkszam.trim().ifEmpty { null }
 
-            if (d.mentesAdatbazisba && cs != null) mentTermek(d, cs, dbKartonAdat, ar)
+            if (d.mentesAdatbazisba && cs != null) mentTermek(d, cs, dbKartonAdat, parseFt(d.adatbazisAr ?: d.ar))
 
             val meglevo = cs?.let { listDao.findActive(it) }
             if (meglevo != null) {
