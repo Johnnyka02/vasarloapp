@@ -9,6 +9,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.rememberCoroutineScope
+import hu.hanizso.vasarlo.data.ListItem
+import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -70,7 +84,18 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
             dismissButton = { TextButton(onClick = { megerosit = false }) { Text("Mégse") } },
         )
     }
-    Column(modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    fun torol(t: ListItem) {
+        vm.delete(t)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val r = snackbar.showSnackbar("Törölve: ${t.nev}", actionLabel = "Visszavonás", duration = SnackbarDuration.Long)
+            if (r == SnackbarResult.ActionPerformed) vm.visszaallit(t)
+        }
+    }
+    Box(modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Lista", style = MaterialTheme.typography.titleLarge)
         if (sync.uzenet.isNotEmpty()) {
             Text(
@@ -87,6 +112,21 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
         if (lista.isEmpty()) Text("A lista üres. Keress a Kereső fülön, vagy olvass be egy vonalkódot.")
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(lista, key = { it.id }) { it ->
+                val i = lista.indexOf(it)
+                val feljebb = i > 0 && lista[i - 1].pipalva == it.pipalva
+                val lejjebb = i < lista.lastIndex && lista[i + 1].pipalva == it.pipalva
+                val swipe = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+                    if (v == SwipeToDismissBoxValue.EndToStart) { torol(it); true } else false
+                })
+                SwipeToDismissBox(
+                    state = swipe,
+                    enableDismissFromStartToEnd = false,
+                    backgroundContent = {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterEnd) {
+                            Text("Törlés", color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.titleMedium)
+                        }
+                    },
+                ) {
                 Card(
                     Modifier.fillMaxWidth().clickable { vm.editItem(it) },
                     colors = if (it.pipalva) CardDefaults.cardColors(containerColor = Vilagospiros) else CardDefaults.cardColors(),
@@ -95,6 +135,8 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = it.pipalva, onCheckedChange = { _ -> vm.togglePipa(it, s.phoneName.ifEmpty { "Ismeretlen" }) })
                             Text(it.nev, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { vm.mozgatTetel(it.id, true) }, enabled = feljebb, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(40.dp)) { Text("▲") }
+                            TextButton(onClick = { vm.mozgatTetel(it.id, false) }, enabled = lejjebb, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(40.dp)) { Text("▼") }
                         }
                         Text(
                             mennyisegSzoveg(it.rendeltDb, it.dbKarton) +
@@ -107,11 +149,14 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb - it.dbKarton) }, enabled = it.rendeltDb > it.dbKarton) { Text(if (it.dbKarton <= 1) "− 1 db" else "− karton") }
                             OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb + it.dbKarton) }) { Text(if (it.dbKarton <= 1) "+ 1 db" else "+ karton") }
-                            OutlinedButton(onClick = { vm.delete(it) }) { Text("Törlés") }
+                            OutlinedButton(onClick = { torol(it) }) { Text("Törlés") }
                         }
                     }
                 }
+                }
             }
         }
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
     }
 }

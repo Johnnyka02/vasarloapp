@@ -74,9 +74,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setFontScale(v: Float) = _ui.update { it.copy(fontScale = v) }
     fun saveFontScale() { store.fontScale = _ui.value.fontScale }
 
-    fun save() {
+    /** Csendes mentés (hálózati műveletek előtt): nem írja ki a „elmentve” üzenetet. */
+    private fun persist() {
         val u = _ui.value
         store.url = u.url; store.key = u.key; store.phoneName = u.phoneName
+    }
+
+    fun save() {
+        persist()
         _ui.update { it.copy(status = "Beállítások elmentve.", hiba = false) }
     }
 
@@ -112,7 +117,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(status = "Add meg a kulcsot.", hiba = true) }
             return null
         }
-        save()
+        persist()
         return ApiClient(u.url.trim(), u.key.trim())
     }
 

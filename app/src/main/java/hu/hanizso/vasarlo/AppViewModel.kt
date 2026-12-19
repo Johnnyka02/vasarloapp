@@ -173,6 +173,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Törlés visszavonása: a törölt sor a szerveren törölt marad, ezért a tétel új azonosítóval, ugyanazzal
+     * a tartalommal és sorrenddel kerül vissza (backend-változtatás nélkül, mindkét telefonra eljut).
+     */
+    fun visszaallit(item: ListItem) {
+        viewModelScope.launch {
+            val uj = item.copy(id = UUID.randomUUID().toString(), torolve = false, modositva = now())
+            listDao.insert(uj)
+            sync.enqueue("UPSERT", uj.id)
+            if (uj.pipalva) sync.enqueue("CHECK", uj.id)
+            kick()
+        }
+    }
+
+    /** Tétel mozgatása eggyel feljebb/lejjebb a megjelenített listában (lásd [mozgat]). */
+    fun mozgatTetel(id: String, fel: Boolean) {
+        viewModelScope.launch {
+            val valtozott = mozgat(lista.value, id, fel)
+            if (valtozott.isEmpty()) return@launch
+            val t = now()
+            valtozott.forEach {
+                listDao.update(it.copy(modositva = t))
+                sync.enqueue("UPSERT", it.id)
+            }
+            kick()
+        }
+    }
+
     fun togglePipa(item: ListItem, phoneName: String) {
         viewModelScope.launch {
             val ki = !item.pipalva
