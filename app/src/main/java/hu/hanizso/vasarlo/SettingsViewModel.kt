@@ -80,6 +80,28 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         _ui.update { it.copy(status = "Beállítások elmentve.", hiba = false) }
     }
 
+    /** QR-ból beolvasott beállítás alkalmazása: URL + kulcs mentése, majd kapcsolat-ellenőrzés. */
+    fun setupQrAlkalmaz(szoveg: String): Boolean {
+        val a = setupBeolvas(szoveg)
+        if (a == null) {
+            _ui.update { it.copy(status = "Ez a QR-kód nem a vásárlóapp beállítása.", hiba = true) }
+            return false
+        }
+        _ui.update { it.copy(url = a.url, key = a.key) }
+        ping()
+        return true
+    }
+
+    fun hianyosBeallitas() = _ui.update {
+        it.copy(status = "Előbb add meg és mentsd el az URL-t és a kulcsot ezen a telefonon.", hiba = true)
+    }
+
+    /** A jelenlegi beállításból épített QR-szöveg, vagy null, ha nincs érvényes URL/kulcs. */
+    fun setupQrSzoveg(): String? {
+        val u = _ui.value
+        return if (ApiClient.urlOk(u.url) && u.key.isNotBlank()) setupSzoveg(u.url, u.key) else null
+    }
+
     private fun client(): ApiClient? {
         val u = _ui.value
         if (!ApiClient.urlOk(u.url)) {

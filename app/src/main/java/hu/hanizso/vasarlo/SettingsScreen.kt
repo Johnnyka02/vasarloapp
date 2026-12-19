@@ -8,6 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -25,6 +36,34 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
     val ui by vm.ui.collectAsState()
+    var qrMutat by remember { mutableStateOf(false) }
+    var qrOlvas by remember { mutableStateOf(false) }
+    if (qrMutat) {
+        val szoveg = remember { vm.setupQrSzoveg() }
+        AlertDialog(
+            onDismissRequest = { qrMutat = false },
+            title = { Text("Beállítás átadása") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (szoveg != null) QrKep(szoveg, Modifier.fillMaxWidth().aspectRatio(1f))
+                    Text("A másik telefonon: Beállítások → „Beállítás beolvasása QR-kódról”. A kód a kulcsot tartalmazza: ne fotózd le, ne küldd el, és használat után zárd be.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { qrMutat = false }) { Text("Bezár") } },
+        )
+    }
+    if (qrOlvas) {
+        AlertDialog(
+            onDismissRequest = { qrOlvas = false },
+            title = { Text("Olvasd be a másik telefon QR-kódját") },
+            text = {
+                CameraScanner(Modifier.fillMaxWidth().height(320.dp)) { kod ->
+                    if (kod.startsWith("vasarlo://setup")) { qrOlvas = false; vm.setupQrAlkalmaz(kod) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { qrOlvas = false }) { Text("Mégse") } },
+        )
+    }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -51,6 +90,15 @@ fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = vm::save, enabled = !ui.busy) { Text("Mentés") }
+
+        Text("Másik telefon beállítása", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick = {
+            if (vm.setupQrSzoveg() != null) qrMutat = true
+            else vm.hianyosBeallitas()
+        }, modifier = Modifier.fillMaxWidth()) { Text("QR-kód megjelenítése (átadáshoz)") }
+        OutlinedButton(onClick = { qrOlvas = true }, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("Beállítás beolvasása QR-kódról")
+        }
 
         Button(onClick = vm::ping, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) { Text("Kapcsolat ellenőrzése") }
         OutlinedButton(onClick = vm::katalogFrissit, enabled = !ui.busy, modifier = Modifier.fillMaxWidth()) {
@@ -99,6 +147,19 @@ fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
                 ui.frissStatus,
                 color = if (ui.frissHiba) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
+        }
+    }
+}
+
+/** QR-kód kirajzolása (fehér háttéren, hogy sötét témában is olvasható legyen). */
+@Composable
+private fun QrKep(szoveg: String, modifier: Modifier = Modifier) {
+    val m = remember(szoveg) { qrMatrix(szoveg) }
+    Canvas(modifier) {
+        drawRect(Color.White)
+        val cell = size.width / m.size
+        for (y in m.indices) for (x in m[y].indices) {
+            if (m[y][x]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
         }
     }
 }
