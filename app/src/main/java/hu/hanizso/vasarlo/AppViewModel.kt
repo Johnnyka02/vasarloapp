@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import hu.hanizso.vasarlo.data.arEltres
 import kotlinx.coroutines.flow.stateIn
@@ -115,6 +116,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    /** Cikkszám -> termékkép címe (csak a képpel rendelkező termékek). */
+    val kepek: StateFlow<Map<String, String>> = products.kepekFlow()
+        .map { l -> l.associate { it.cikkszam to it.kep } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     private val _editor = MutableStateFlow<EditorTarget?>(null)
     val editor: StateFlow<EditorTarget?> = _editor.asStateFlow()

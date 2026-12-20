@@ -4,7 +4,7 @@
 
 var TERMEK_FEJLEC = ['cikkszam', 'nev', 'ean', 'dbKarton', 'kartonRaklap', 'ar', 'keszlet',
   'kezi_nev', 'kezi_ean', 'kezi_dbKarton', 'kezi_ar',
-  'elozo_ar', 'aktualis', 'utolso_arlista', 'forras', 'modositva'];
+  'elozo_ar', 'aktualis', 'utolso_arlista', 'forras', 'modositva', 'kep'];
 var LISTA_FEJLEC = ['id', 'cikkszam', 'nev', 'ean', 'dbKarton', 'ar', 'rendeltDb',
   'pipalva', 'pipalta', 'pipaltaIdo', 'sorrend', 'modositva', 'torolve', 'rev'];
 var ARCHIV = 'Lista_archiv';
@@ -240,13 +240,15 @@ function opSyncPriceList() {
   if (!f) throw new Error('Nincs árlista (xlsx) az Árlista mappában, vagy hiányzik a PRICELIST_FOLDER_ID');
   var blob = DriveApp.getFileById(f.id).getBlob();
   var tmp = Drive.Files.insert({ title: 'tmp-arlista-' + f.datum, mimeType: MimeType.GOOGLE_SHEETS }, blob, { convert: true });
-  var rows;
+  var rows, linkek = [];
   try {
-    rows = SpreadsheetApp.openById(tmp.id).getSheets()[0].getDataRange().getValues();
+    var sh = SpreadsheetApp.openById(tmp.id).getSheets()[0];
+    rows = sh.getDataRange().getValues();
+    linkek = kepLinkek_(sh, rows);
   } finally {
     try { Drive.Files.remove(tmp.id); } catch (e) { /* best effort */ }
   }
-  var beolv = arlistaBeolvas(rows);
+  var beolv = arlistaBeolvas(rows, linkek);
   var s = lap_('Termékek', TERMEK_FEJLEC);
   var m = osszefesul(beolvas_(s), beolv.items, f.datum, most_());
   kiir_(s, TERMEK_FEJLEC, m.rows);
@@ -256,6 +258,31 @@ function opSyncPriceList() {
     sorokSzama: beolv.items.length, ellenorzes: ell.rendben ? 'rendben' : 'hiba: ' + ell.hianyzo.join(',') });
   return { rendben: ell.rendben, uzenet: uzenet, statisztika: m.stat, hianyzo: ell.hianyzo,
     figyelmeztetes: beolv.figyelmeztetes };
+}
+
+// A „Termékkép elölről” oszlop hivatkozásai (a cella szövege nem a cím): RichTextValue, ennek híján HYPERLINK képlet.
+// Hiba esetén üres lista: a képek hiánya nem akaszthatja meg az árlista-szinkront.
+function kepLinkek_(sh, rows) {
+  var out = [];
+  try {
+    var ko = kepOszlop(rows);
+    if (!ko) return out;
+    var rng = sh.getRange(1, ko.col + 1, rows.length, 1);
+    var rt = rng.getRichTextValues(), fm = rng.getFormulas();
+    for (var i = 0; i < rows.length; i++) {
+      var url = '', v = rt[i][0];
+      if (v) {
+        url = v.getLinkUrl() || '';
+        if (!url) v.getRuns().forEach(function (r) { if (!url && r.getLinkUrl()) url = r.getLinkUrl(); });
+      }
+      if (!url && fm[i][0]) {
+        var m = /HYPERLINK\(\s*"([^"]+)"/i.exec(fm[i][0]);
+        if (m) url = m[1];
+      }
+      out[i] = url;
+    }
+  } catch (e) { return []; }
+  return out;
 }
 
 // Optional daily trigger target (Triggers → Add trigger → syncNapi, time-driven, once a day).

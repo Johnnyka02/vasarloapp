@@ -97,3 +97,16 @@ class KatalogusTest {
         assertFalse(hu.hanizso.vasarlo.data.productPayload(l[0]).has("ar"))
     }
 }
+
+class KatalogusKepTest {
+    private fun sor(kep: String?) = org.json.JSONArray().put(
+        org.json.JSONObject().put("cikkszam", "1").put("nev", "a").apply { if (kep != null) put("kep", kep) }
+    )
+
+    @org.junit.Test fun kep_cim_atvetele_es_szures() {
+        org.junit.Assert.assertEquals("https://k.example/a.jpg", KatalogusParser.parse(sor("https://k.example/a.jpg"))[0].kep)
+        org.junit.Assert.assertEquals("", KatalogusParser.parse(sor(null))[0].kep)
+        org.junit.Assert.assertEquals("", KatalogusParser.parse(sor("Termékkép elölről"))[0].kep)
+        org.junit.Assert.assertEquals("", KatalogusParser.parse(sor("javascript:alert(1)"))[0].kep)
+    }
+}

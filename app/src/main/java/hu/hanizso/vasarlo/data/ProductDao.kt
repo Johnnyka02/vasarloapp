@@ -35,6 +35,12 @@ interface ProductDao {
     @Query("SELECT * FROM termek WHERE ean = :ean OR keziEan = :ean ORDER BY aktualis DESC")
     suspend fun byEan(ean: String): List<Product>
 
+    /** Cikkszám -> képcím (csak a képpel rendelkező termékek); a listakártyák ebből mutatnak képet. */
+    @Query("SELECT cikkszam, kep FROM termek WHERE kep != ''")
+    fun kepekFlow(): Flow<List<KepSor>>
+
     @Query("SELECT * FROM termek WHERE cikkszam = :cikkszam")
     suspend fun byCikkszam(cikkszam: String): Product?
 }
+
+data class KepSor(val cikkszam: String, val kep: String)

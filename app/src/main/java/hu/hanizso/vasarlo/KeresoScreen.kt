@@ -3,6 +3,7 @@ package hu.hanizso.vasarlo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -66,7 +67,9 @@ fun KeresoScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifi
 @Composable
 private fun TermekKartya(p: Product, onClick: () -> Unit) {
     Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TermekKep(p.kep, 64.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(p.nevEff, style = MaterialTheme.typography.titleMedium)
             Text("Cikkszám: ${p.cikkszam} · EAN: ${p.eanEff.ifEmpty { "–" }}", style = MaterialTheme.typography.bodySmall)
             Text(
@@ -77,6 +80,7 @@ private fun TermekKartya(p: Product, onClick: () -> Unit) {
             if (!p.aktualis) Text("Nincs az aktuális árlistában", color = Narancs, style = MaterialTheme.typography.bodySmall)
             if (p.dbKartonHianyzik) Text("Hiányzik a DB/karton", color = Narancs, style = MaterialTheme.typography.bodySmall)
             if (p.arEff == null) Text("Nincs ár", color = Narancs, style = MaterialTheme.typography.bodySmall)
+        }
         }
     }
 }

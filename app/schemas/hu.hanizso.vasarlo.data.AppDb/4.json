@@ -1,0 +1,277 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "144e4f62c76da16947a1ee7274ea6bfd",
+    "entities": [
+      {
+        "tableName": "termek",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`cikkszam` TEXT NOT NULL, `nev` TEXT NOT NULL, `ean` TEXT NOT NULL, `dbKarton` INTEGER, `kartonRaklap` INTEGER, `ar` INTEGER, `keszlet` TEXT NOT NULL, `keziNev` TEXT, `keziEan` TEXT, `keziDbKarton` INTEGER, `keziAr` INTEGER, `elozoAr` INTEGER, `aktualis` INTEGER NOT NULL, `utolsoArlista` TEXT NOT NULL, `forras` TEXT NOT NULL, `modositva` TEXT NOT NULL, `kereso` TEXT NOT NULL, `kep` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`cikkszam`))",
+        "fields": [
+          {
+            "fieldPath": "cikkszam",
+            "columnName": "cikkszam",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nev",
+            "columnName": "nev",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ean",
+            "columnName": "ean",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dbKarton",
+            "columnName": "dbKarton",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "kartonRaklap",
+            "columnName": "kartonRaklap",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ar",
+            "columnName": "ar",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "keszlet",
+            "columnName": "keszlet",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "keziNev",
+            "columnName": "keziNev",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "keziEan",
+            "columnName": "keziEan",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "keziDbKarton",
+            "columnName": "keziDbKarton",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "keziAr",
+            "columnName": "keziAr",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "elozoAr",
+            "columnName": "elozoAr",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "aktualis",
+            "columnName": "aktualis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "utolsoArlista",
+            "columnName": "utolsoArlista",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "forras",
+            "columnName": "forras",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modositva",
+            "columnName": "modositva",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kereso",
+            "columnName": "kereso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kep",
+            "columnName": "kep",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "cikkszam"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_termek_ean",
+            "unique": false,
+            "columnNames": [
+              "ean"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_termek_ean` ON `${TABLE_NAME}` (`ean`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "lista",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `cikkszam` TEXT, `nev` TEXT NOT NULL, `ean` TEXT NOT NULL, `dbKarton` INTEGER NOT NULL, `ar` INTEGER, `rendeltDb` INTEGER NOT NULL, `pipalva` INTEGER NOT NULL, `pipalta` TEXT NOT NULL, `pipaltaIdo` TEXT NOT NULL, `sorrend` INTEGER NOT NULL, `modositva` TEXT NOT NULL, `torolve` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cikkszam",
+            "columnName": "cikkszam",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "nev",
+            "columnName": "nev",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ean",
+            "columnName": "ean",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dbKarton",
+            "columnName": "dbKarton",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ar",
+            "columnName": "ar",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "rendeltDb",
+            "columnName": "rendeltDb",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pipalva",
+            "columnName": "pipalva",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pipalta",
+            "columnName": "pipalta",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pipaltaIdo",
+            "columnName": "pipaltaIdo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sorrend",
+            "columnName": "sorrend",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modositva",
+            "columnName": "modositva",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "torolve",
+            "columnName": "torolve",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "pending_op",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `typ` TEXT NOT NULL, `itemId` TEXT NOT NULL, `letrehozva` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "typ",
+            "columnName": "typ",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemId",
+            "columnName": "itemId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "letrehozva",
+            "columnName": "letrehozva",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '144e4f62c76da16947a1ee7274ea6bfd')"
+    ]
+  }
+}

@@ -85,3 +85,27 @@ test('igaz: szövegként tárolt logikai érték', () => {
   assert.equal(L.igaz(''), false);
   assert.equal(L.igaz(undefined), false);
 });
+
+test('képcím: hivatkozásból és szövegből, csak http(s)', () => {
+  const H = HDR.concat(['Termékkép elölről']);
+  const row = (cs, kep) => [cs, 'Név ' + cs, '111', 5, 10, 6, 1, 749, '', kep];
+  const rows = [H, row('1', 'Termékkép elölről'), row('2', 'https://kep.example/a.jpg'), row('3', ''), row('4', 'Termékkép elölről')];
+  const linkek = [undefined, 'https://kep.example/1.jpg', '', '', 'javascript:alert(1)'];
+  const x = L.arlistaBeolvas(rows, linkek);
+  assert.equal(x.items[0].kep, 'https://kep.example/1.jpg');   // hivatkozás a cellában
+  assert.equal(x.items[1].kep, 'https://kep.example/a.jpg');   // a cella szövege maga a cím
+  assert.equal(x.items[2].kep, '');                            // nincs kép
+  assert.equal(x.items[3].kep, '');                            // nem http(s): eldobva
+  assert.deepEqual(JSON.parse(JSON.stringify(L.kepOszlop(rows))), { hdr: 0, col: 9 });
+  assert.equal(L.kepOszlop([HDR]), null);
+});
+
+test('összefésülés: a kép frissül, de hiányzó új kép nem törli a régit', () => {
+  const it = (kep) => ({ cikkszam: '1', nev: 'a', ean: '', keszlet: '', kartonRaklap: null, dbKarton: 1, ar: 100, kep });
+  let m = L.osszefesul([], [it('https://k/1.jpg')], '2026-12-20', 'T1');
+  assert.equal(m.rows[0].kep, 'https://k/1.jpg');
+  m = L.osszefesul(m.rows, [it('')], '2026-12-21', 'T2');
+  assert.equal(m.rows[0].kep, 'https://k/1.jpg');
+  m = L.osszefesul(m.rows, [it('https://k/2.jpg')], '2026-12-22', 'T3');
+  assert.equal(m.rows[0].kep, 'https://k/2.jpg');
+});

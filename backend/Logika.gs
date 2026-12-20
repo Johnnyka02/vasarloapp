@@ -8,7 +8,8 @@ var ARLISTA_OSZLOPOK = {
   keszlet: ['keszletmennyiseg', 'keszlet'],
   kartonRaklap: ['kartonraklap'],
   dbKarton: ['dbkarton'],
-  ar: ['bruttoarhuf', 'bruttoar']
+  ar: ['bruttoarhuf', 'bruttoar'],
+  kep: ['termekkepelolrol']
 };
 
 function normKulcs_(s) {
@@ -51,9 +52,29 @@ function legfrissebbArlista(files) {
   return best;
 }
 
+// Képcím: csak http(s) hivatkozás fogadható el (a cella szövege lehet pl. „Termékkép elölről”, az nem cím).
+function kepUrl_(v) {
+  var t = szoveg_(v);
+  return /^https?:\/\/\S+$/i.test(t) ? t : '';
+}
+
+// A „Termékkép elölről” oszlop helye: {hdr: fejlécsor indexe, col: oszlopindex} vagy null.
+// A cellák szövege nem a cím, a hivatkozást a Code.gs olvassa ki a Táblázatból (RichTextValue).
+function kepOszlop(rows) {
+  for (var i = 0; i < rows.length; i++) {
+    var norm = rows[i].map(normKulcs_);
+    if (norm.indexOf('cikkszam') >= 0) {
+      var j = norm.indexOf('termekkepelolrol');
+      return j >= 0 ? { hdr: i, col: j } : null;
+    }
+  }
+  return null;
+}
+
 // rows: 2D array (first non-empty row containing "Cikkszám" is the header)
-// -> {items:[{cikkszam,nev,ean,keszlet,kartonRaklap,dbKarton,ar}], figyelmeztetes:{...}}
-function arlistaBeolvas(rows) {
+// linkek (opcionális): a sorokkal párhuzamos tömb, a „Termékkép elölről” cella hivatkozásának címével
+// -> {items:[{cikkszam,nev,ean,keszlet,kartonRaklap,dbKarton,ar,kep}], figyelmeztetes:{...}}
+function arlistaBeolvas(rows, linkek) {
   var hdrIdx = -1, cols = {};
   for (var i = 0; i < rows.length && hdrIdx < 0; i++) {
     var norm = rows[i].map(normKulcs_);
@@ -84,7 +105,8 @@ function arlistaBeolvas(rows) {
       keszlet: cols.keszlet === undefined ? '' : szoveg_(row[cols.keszlet]),
       kartonRaklap: cols.kartonRaklap === undefined ? null : szam_(row[cols.kartonRaklap]),
       dbKarton: cols.dbKarton === undefined ? null : szam_(row[cols.dbKarton]),
-      ar: szam_(row[cols.ar])
+      ar: szam_(row[cols.ar]),
+      kep: kepUrl_(linkek && linkek[r]) || (cols.kep === undefined ? '' : kepUrl_(row[cols.kep]))
     };
     if (seen[cs]) { warn.dupla_cikkszam.push(cs); continue; } // first wins
     seen[cs] = true;
@@ -133,6 +155,7 @@ function osszefesul(existing, items, datum, mostIso) {
     cur.kartonRaklap = it.kartonRaklap === null ? '' : it.kartonRaklap;
     cur.ar = it.ar === null ? '' : it.ar;
     cur.keszlet = it.keszlet;
+    cur.kep = it.kep || cur.kep || ''; // ha az új listában nincs kép, a régi marad
     cur.aktualis = 'IGEN';
     cur.utolso_arlista = datum;
     if (!cur.forras) cur.forras = 'arlista';
@@ -171,7 +194,7 @@ function osszegzes(fajlnev, sorok, stat, ell) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     igaz: igaz, datumFajlnevbol: datumFajlnevbol, legfrissebbArlista: legfrissebbArlista,
-    arlistaBeolvas: arlistaBeolvas, osszefesul: osszefesul,
+    arlistaBeolvas: arlistaBeolvas, kepOszlop: kepOszlop, osszefesul: osszefesul,
     ellenoriz: ellenoriz, osszegzes: osszegzes
   };
 }

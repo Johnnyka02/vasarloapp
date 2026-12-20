@@ -40,6 +40,7 @@ object KatalogusParser {
                     utolsoArlista = o.str("utolso_arlista"), forras = o.str("forras"),
                     modositva = o.str("modositva"),
                     kereso = normalizeSearch("$cs $nev $ean ${o.str("kezi_nev")} ${o.str("kezi_ean")}"),
+                    kep = o.str("kep").takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: "",
                 )
             )
         }

@@ -67,6 +67,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("io.coil-kt:coil-compose:2.7.0") // termékképek betöltése és gyorsítótára
     implementation("com.google.zxing:core:3.5.3") // QR-kód megjelenítése (csak kódolás)
 
     val room = "2.6.1"

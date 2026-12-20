@@ -57,6 +57,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     val lista by vm.lista.collectAsState()
     val sync by vm.syncAllapot.collectAsState()
     val arJelzes by vm.arJelzes.collectAsState()
+    val kepek by vm.kepek.collectAsState()
     var megerosit by remember { mutableStateOf(false) }
     var archivNezet by remember { mutableStateOf(false) }
     if (archivNezet) {
@@ -134,6 +135,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = it.pipalva, onCheckedChange = { _ -> vm.togglePipa(it, s.phoneName.ifEmpty { "Ismeretlen" }) })
+                            it.cikkszam?.let { cs -> kepek[cs] }?.let { k -> TermekKep(k, 48.dp, Modifier.padding(end = 8.dp)) }
                             Text(it.nev, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             TextButton(onClick = { vm.mozgatTetel(it.id, true) }, enabled = feljebb, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(40.dp)) { Text("▲") }
                             TextButton(onClick = { vm.mozgatTetel(it.id, false) }, enabled = lejjebb, contentPadding = PaddingValues(0.dp), modifier = Modifier.size(40.dp)) { Text("▼") }

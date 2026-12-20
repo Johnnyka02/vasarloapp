@@ -1,5 +1,6 @@
 package hu.hanizso.vasarlo.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -25,6 +26,8 @@ data class Product(
     val modositva: String,
     /** Ékezet- és kisbetű-független keresőszöveg: cikkszám + név + EAN. */
     val kereso: String,
+    /** A termékkép (előlnézet) internetes címe az árlistából; üres, ha nincs kép. */
+    @ColumnInfo(defaultValue = "") val kep: String = "",
 ) {
     // A kézi felülírás az érvényes, ha ki van töltve.
     val nevEff get() = keziNev ?: nev

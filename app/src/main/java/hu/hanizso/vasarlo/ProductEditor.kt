@@ -59,6 +59,7 @@ fun ProductEditor(target: EditorTarget, listaDarab: Int, onDismiss: () -> Unit, 
         title = { Text(item?.nev ?: b?.nevEff ?: "Új termék") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (b != null && b.kep.isNotEmpty()) TermekKep(b.kep, 120.dp)
                 if (item == null && listaDarab > 0) {
                     Text("Ez a termék már szerepel a listán ($listaDarab kártya), ez új kártyaként kerül fel.", color = Narancs)
                 }
