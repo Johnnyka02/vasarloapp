@@ -60,6 +60,8 @@ data class ArchivUi(
 sealed interface Lookup {
     data class Talalatok(val lista: List<Product>) : Lookup
     data class NincsMeg(val ean: String) : Lookup
+    /** A beolvasott termék már rajta van a listán: csak jelezzük (nem pipálunk). `termekek`: a katalógus-találatok. */
+    data class ListanVan(val kod: String, val kartyak: List<ListItem>, val termekek: List<Product>) : Lookup
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -144,6 +146,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (_editor.value != null || _lookup.value != null) return
         viewModelScope.launch {
             val found = products.byEan(code)
+            val ottVan = listanVan(lista.value, found, code)
+            if (ottVan.isNotEmpty()) { _lookup.value = Lookup.ListanVan(code, ottVan, found); return@launch }
             when (found.size) {
                 0 -> _lookup.value = Lookup.NincsMeg(code)
                 1 -> _editor.value = EditorTarget(found[0])

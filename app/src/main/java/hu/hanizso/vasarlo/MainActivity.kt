@@ -118,6 +118,31 @@ class MainActivity : ComponentActivity() {
                             confirmButton = {},
                             dismissButton = { TextButton(onClick = app::closeLookup) { Text("Mégse") } },
                         )
+                        is Lookup.ListanVan -> AlertDialog(
+                            onDismissRequest = app::closeLookup,
+                            title = { Text("✓ Rajta van a listán!") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    l.kartyak.forEach { k ->
+                                        Column {
+                                            Text(k.nev, style = MaterialTheme.typography.titleMedium)
+                                            Text(
+                                                mennyisegSzoveg(k.rendeltDb, k.dbKarton) + " · " +
+                                                    if (k.pipalva) "már kipipálva (${k.pipalta}, ${helyiIdo(k.pipaltaIdo)})" else "még nincs kipipálva",
+                                            )
+                                        }
+                                    }
+                                    Text("A pipálást a Lista fülön végezd el.", style = MaterialTheme.typography.bodySmall)
+                                }
+                            },
+                            confirmButton = { Button(onClick = app::closeLookup) { Text("Rendben") } },
+                            dismissButton = {
+                                TextButton(onClick = {
+                                    app.closeLookup()
+                                    app.openEditor(EditorTarget(l.termekek.firstOrNull(), l.kod))
+                                }) { Text("Új kártyaként is felveszem") }
+                            },
+                        )
                         null -> {}
                     }
                 }
