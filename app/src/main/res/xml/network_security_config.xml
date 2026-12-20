@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Minden kapcsolat csak https lehet, kivéve az Estella termékkép-szerverét (az csak http-n érhető el; nyilvános termékfotók). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">cat.estellahungary.hu</domain>
+    </domain-config>
+</network-security-config>
