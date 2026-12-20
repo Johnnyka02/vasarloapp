@@ -19,6 +19,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -124,6 +130,33 @@ fun SettingsScreen(vm: SettingsViewModel, modifier: Modifier = Modifier) {
         if (ui.arlista.isNotEmpty()) Text(ui.arlista)
         if (ui.ujabbArlista.isNotEmpty()) Text(ui.ujabbArlista, color = MaterialTheme.colorScheme.error)
         Text("Helyi katalógus: ${ui.termekSzam} termék")
+
+        Text("Hang és rezgés (olvasáskor)", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = ui.hangBe, onCheckedChange = vm::setHangBe)
+            Text("  Hang", modifier = Modifier.padding(start = 4.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Switch(checked = ui.rezgesBe, onCheckedChange = vm::setRezgesBe)
+            Text("  Rezgés", modifier = Modifier.padding(start = 4.dp))
+        }
+        if (ui.hangBe) {
+            Text("Hangerő: ${ui.hangero}%")
+            Slider(
+                value = ui.hangero.toFloat(), onValueChange = { vm.setHangero(it.toInt()) }, onValueChangeFinished = vm::saveHangero,
+                valueRange = HANGERO_MIN.toFloat()..HANGERO_MAX.toFloat(),
+            )
+            Text("Hang fajtája")
+            HANGOK.forEachIndexed { i, h ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().selectable(
+                    selected = ui.hangTipus == i, onClick = { vm.setHangTipus(i) }, role = Role.RadioButton)) {
+                    RadioButton(selected = ui.hangTipus == i, onClick = null)
+                    Text(h.nev, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            Text("Az app saját sípjának hangereje a telefon médiahangerejétől is függ.", style = MaterialTheme.typography.bodySmall)
+        }
+        OutlinedButton(onClick = vm::proba, modifier = Modifier.fillMaxWidth()) { Text("Próbahang") }
 
         Text("Betűméret", style = MaterialTheme.typography.titleMedium)
         Slider(

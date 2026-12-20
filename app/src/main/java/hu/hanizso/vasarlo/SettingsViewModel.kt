@@ -27,6 +27,10 @@ data class SettingsUi(
     val key: String = "",
     val phoneName: String = "",
     val fontScale: Float = 1f,
+    val hangBe: Boolean = true,
+    val rezgesBe: Boolean = true,
+    val hangero: Int = HANGERO_ALAP,
+    val hangTipus: Int = 0,
     val busy: Boolean = false,
     /** Az utolsó művelet eredménye magyarul; a hibát `hiba` jelzi. */
     val status: String = "",
@@ -52,6 +56,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val _ui = MutableStateFlow(
         SettingsUi(
             url = store.url, key = store.key, phoneName = store.phoneName, fontScale = store.fontScale,
+            hangBe = store.hangBe, rezgesBe = store.rezgesBe,
+            hangero = hangeroRendben(store.hangero), hangTipus = hangTipusRendben(store.hangTipus),
             arlista = store.arlistaInfo,
         )
     )
@@ -73,6 +79,19 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setPhoneName(v: String) = _ui.update { it.copy(phoneName = v) }
     fun setFontScale(v: Float) = _ui.update { it.copy(fontScale = v) }
     fun saveFontScale() { store.fontScale = _ui.value.fontScale }
+
+    private val probaHang by lazy { Feedback(appCtx, store) }
+    fun setHangBe(v: Boolean) { store.hangBe = v; _ui.update { it.copy(hangBe = v) } }
+    fun setRezgesBe(v: Boolean) { store.rezgesBe = v; _ui.update { it.copy(rezgesBe = v) } }
+    fun setHangero(v: Int) = _ui.update { it.copy(hangero = hangeroRendben(v)) }
+    fun saveHangero() { store.hangero = _ui.value.hangero; probaHang.play(true) }
+    fun setHangTipus(v: Int) {
+        val t = hangTipusRendben(v)
+        store.hangTipus = t; _ui.update { it.copy(hangTipus = t) }
+        probaHang.play(true)
+    }
+    /** „Próbahang” gomb: az éppen beállított hang és rezgés. */
+    fun proba() = probaHang.play(true)
 
     /** Csendes mentés (hálózati műveletek előtt): nem írja ki a „elmentve” üzenetet. */
     private fun persist() {

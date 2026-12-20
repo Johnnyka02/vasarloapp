@@ -27,6 +27,20 @@ class SettingsStore(ctx: Context) {
         get() = prefs.getFloat("betu", 1.0f)
         set(v) = prefs.edit().putFloat("betu", v).apply()
 
+    /** Olvasás-visszajelzés: hang, rezgés, az app saját sípjának hangereje (10–100) és a hang fajtája. */
+    var hangBe: Boolean
+        get() = prefs.getBoolean("hangBe", true)
+        set(v) = prefs.edit().putBoolean("hangBe", v).apply()
+    var rezgesBe: Boolean
+        get() = prefs.getBoolean("rezgesBe", true)
+        set(v) = prefs.edit().putBoolean("rezgesBe", v).apply()
+    var hangero: Int
+        get() = prefs.getInt("hangero", 80)
+        set(v) = prefs.edit().putInt("hangero", v).apply()
+    var hangTipus: Int
+        get() = prefs.getInt("hangTipus", 0)
+        set(v) = prefs.edit().putInt("hangTipus", v).apply()
+
     /** A legutóbb letöltött SZERVER-sor módosítási ideje (a helyi szerkesztések nem számítanak). */
     var catalogSince: String
         get() = prefs.getString("katalogSince", "") ?: ""
