@@ -273,6 +273,7 @@ function raktarBevetTerv(tF, tS, mF, mS, tetel, ido, ujId) {
   var txId = szoveg_(tetel.txId);
   if (!txId) throw new Error('Hiányzik a tranzakció-azonosító');
   var eszkoz = szoveg_(tetel.eszkoz) || 'Ismeretlen';
+  var idoPerc = String(ido).substring(0, 16); // a Termékek lap Módosítva oszlopa percig megy (mint a Raktár appban)
   var iMid = oszlopIndex(mF, 'Mozgás ID');
   for (var m = 0; m < mS.length; m++) if (szoveg_(mS[m][iMid]) === txId) return { mar: true };
   var iE = oszlopIndex(tF, 'EAN'), iK = oszlopIndex(tF, 'Készlet'),
@@ -289,8 +290,12 @@ function raktarBevetTerv(tF, tS, mF, mS, tetel, ido, ujId) {
     var regi = szam_(tS[sor][iK]); if (regi == null) regi = 0;
     var uj = regi + db;
     var nevR = szoveg_(tS[sor][iN]);
+    // Meglévő termék ára csak akkor kerül be, ha a Raktárban a beszerzési ár még üres; kitöltöttet nem írunk felül.
+    var frissit = { 'Készlet': uj, 'Módosítva': idoPerc, 'Módosította': eszkoz };
+    var arUj = szam_(tetel.ar);
+    if (arUj != null && szam_(tS[sor][oszlopIndex(tF, 'Beszerzési ár')]) == null) frissit['Beszerzési ár'] = arUj;
     return { mar: false, akcio: 'noveles', sor: sor + 2, regiKeszlet: regi, ujKeszlet: uj,
-      frissit: { 'Készlet': uj, 'Módosítva': ido, 'Módosította': eszkoz },
+      frissit: frissit,
       mozgas: mozgas(szoveg_(tS[sor][iId]), nevR, uj) };
   }
   var nev = szoveg_(tetel.nev);
@@ -299,7 +304,7 @@ function raktarBevetTerv(tF, tS, mF, mS, tetel, ido, ujId) {
   return { mar: false, akcio: 'uj', ujKeszlet: db,
     termek: sorEpit_(tF, {
       'ID': ujId, 'EAN': ean, 'Megnevezés': nev, 'Készlet': db, 'Minimum': 0,
-      'Beszerzési ár': ar == null ? '' : ar, 'Módosítva': ido, 'Módosította': eszkoz
+      'Beszerzési ár': ar == null ? '' : ar, 'Módosítva': idoPerc, 'Módosította': eszkoz
     }),
     mozgas: mozgas(ujId, nev, db) };
 }

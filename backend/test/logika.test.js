@@ -160,7 +160,7 @@ test('raktarBevetTerv: meglévő termék készlete nő, mozgás bevét', () => {
   assert.equal(t.akcio, 'noveles');
   assert.equal(t.sor, 2);
   assert.equal(t.ujKeszlet, 19);
-  assert.deepEqual(t.frissit, { 'Készlet': 19, 'Módosítva': IDO, 'Módosította': 'Zsolt' });
+  assert.deepEqual(t.frissit, { 'Készlet': 19, 'Módosítva': '2026.12.27 21:00', 'Módosította': 'Zsolt' });
   assert.deepEqual(Array.from(t.mozgas), [IDO, 'tx1', 'id1', '5900000000012', 'Termék A', 12, 'bevét', 19, 'Zsolt']);
 });
 
@@ -170,7 +170,7 @@ test('raktarBevetTerv: új termék névvel, EAN-nal, készlettel, beszerzési á
   const o = {}; TF.forEach((h, i) => { o[h] = t.termek[i]; });
   assert.equal(o['ID'], 'ujid'); assert.equal(o['EAN'], '0123456789012'); assert.equal(o['Megnevezés'], 'Új termék');
   assert.equal(o['Készlet'], 6); assert.equal(o['Minimum'], 0); assert.equal(o['Beszerzési ár'], 869);
-  assert.equal(o['Mappa'], ''); assert.equal(o['Eladási ár'], ''); assert.equal(o['Kép'], '');
+  assert.equal(o['Módosítva'], '2026.12.27 21:00'); assert.equal(o['Mappa'], ''); assert.equal(o['Eladási ár'], ''); assert.equal(o['Kép'], '');
   assert.equal(t.mozgas[2], 'ujid'); assert.equal(t.mozgas[7], 6);
 });
 
@@ -187,4 +187,14 @@ test('raktarBevetTerv: hibás bemenet kivételt dob', () => {
   assert.throws(j({ ean: '' }), /EAN/);
   assert.throws(j({ txId: '' }), /tranzakció/);
   assert.throws(j({ nev: '' }), /megnevezés/);
+});
+
+test('raktarBevetTerv: meglévő termék beszerzési ára csak üres mezőbe kerül', () => {
+  const sor = (ar) => [['id1', '5900000000012', '', 'Termék A', '7', '2', ar, '', '', 'x', 'y', '', '']];
+  const t1 = L.raktarBevetTerv(TF, sor('500'), MF, [], { txId: 'a', ean: '5900000000012', db: 1, ar: 999, eszkoz: 'Z' }, IDO, 'u');
+  assert.equal(t1.frissit['Beszerzési ár'], undefined); // kitöltött: nem írjuk felül
+  const t2 = L.raktarBevetTerv(TF, sor(''), MF, [], { txId: 'b', ean: '5900000000012', db: 1, ar: 999, eszkoz: 'Z' }, IDO, 'u');
+  assert.equal(t2.frissit['Beszerzési ár'], 999); // üres: kitöltjük
+  const t3 = L.raktarBevetTerv(TF, sor(''), MF, [], { txId: 'c', ean: '5900000000012', db: 1, eszkoz: 'Z' }, IDO, 'u');
+  assert.equal(t3.frissit['Beszerzési ár'], undefined); // nincs ár a kérésben: nem írunk
 });
