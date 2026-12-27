@@ -60,6 +60,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     val arJelzes by vm.arJelzes.collectAsState()
     val kepek by vm.kepek.collectAsState()
     val keszlet by vm.keszlet.collectAsState()
+    val keszletAllapot by vm.keszletAllapot.collectAsState()
     var megerosit by remember { mutableStateOf(false) }
     var archivNezet by remember { mutableStateOf(false) }
     if (archivNezet) {
@@ -112,6 +113,10 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                 sync.uzenet, style = MaterialTheme.typography.bodySmall,
                 color = if (sync.rendben) MaterialTheme.colorScheme.primary else Narancs,
             )
+        }
+        if (keszletAllapot.isNotEmpty()) {
+            Text(keszletAllapot, style = MaterialTheme.typography.bodySmall,
+                color = if (keszlet != null) MaterialTheme.colorScheme.primary else Narancs)
         }
         Text("$megvan/${lista.size} megvan · Végösszeg: ${formatFt(osszes)}", style = MaterialTheme.typography.titleMedium)
         if (arNelkul > 0) Text("$arNelkul tételnek nincs ára, a végösszegbe nem számít bele.", color = Narancs)

@@ -96,6 +96,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Raktár-készlet a listán lévő EAN-okra (EAN normalizálva). null: még ismeretlen (nincs net / nincs beállítva). */
     val keszlet: StateFlow<Map<String, RaktarTetel>?> = _keszlet.asStateFlow()
 
+    private val _keszletAllapot = MutableStateFlow("")
+    /** Rövid állapotsor a Raktár-készlet lekéréséről (hibakereséshez és tájékoztatásra). */
+    val keszletAllapot: StateFlow<String> = _keszletAllapot.asStateFlow()
+
     /** A Raktár készletének lekérése a listán lévő EAN-okra; hiba esetén a korábbi állapot marad (csendben). */
     suspend fun keszletFrissit(eanok: List<String>) {
         if (eanok.isEmpty()) return
@@ -103,9 +107,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val st = SettingsStore(getApplication())
             if (!st.configured || !ApiClient.urlOk(st.url)) return
             val r = ApiClient(st.url, st.key).call("stock") { put("eans", org.json.JSONArray(eanok)) }
-            _keszlet.value = parseKeszlet(r.getJSONObject("keszlet"))
+            val m = parseKeszlet(r.getJSONObject("keszlet"))
+            _keszlet.value = m
+            _keszletAllapot.value = "Raktár-készlet: ${m.size} tételhez van adat"
         } catch (e: ApiException) {
+            _keszletAllapot.value = "Raktár-készlet nem érhető el: ${e.message}"
         } catch (e: Exception) {
+            _keszletAllapot.value = "Raktár-készlet hiba: ${e.message}"
         }
     }
 
