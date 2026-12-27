@@ -9,7 +9,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class ApiException(message: String) : Exception(message)
+open class ApiException(message: String) : Exception(message)
+
+/** Hálózati hiba (nincs térerő): a küldés később megismételhető. A háttér saját hibaüzenete sima ApiException. */
+class NincsKapcsolat(message: String) : ApiException(message)
 
 /** Az Apps Script webalkalmazás hívója (egyetlen `doPost`, JSON). Az URL és a kulcs a Beállításokból jön. */
 class ApiClient(private val url: String, private val key: String) {
@@ -20,7 +23,7 @@ class ApiClient(private val url: String, private val key: String) {
         val text = try {
             http.newCall(req).execute().use { it.body?.string().orEmpty() }
         } catch (e: java.io.IOException) {
-            throw ApiException("Nincs kapcsolat (térerő vagy hibás URL?)")
+            throw NincsKapcsolat("Nincs kapcsolat (térerő vagy hibás URL?)")
         }
         parseResponse(text)
     }

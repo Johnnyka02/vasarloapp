@@ -149,3 +149,42 @@ test('keszletTerkep: csak a kért EAN-ok, fejléc-név alapján, vezető nulla',
   assert.equal(t['0123456789012'].nev, 'B');
   assert.throws(() => L.keszletTerkep(['ID'], [], ['1']), /Hiányzó oszlop/);
 });
+
+const TF = ['ID', 'EAN', 'Cikkszám', 'Megnevezés', 'Készlet', 'Minimum', 'Beszerzési ár', 'Eladási ár', 'Leírás', 'Módosítva', 'Módosította', 'Mappa', 'Kép'];
+const MF = ['Időpont', 'Mozgás ID', 'Termék ID', 'EAN', 'Megnevezés', 'Változás', 'Típus', 'Készlet utána', 'Eszköz'];
+const IDO = '2026.12.27 21:00:00';
+
+test('raktarBevetTerv: meglévő termék készlete nő, mozgás bevét', () => {
+  const ts = [['id1', '5900000000012', '', 'Termék A', '7', '2', '500', '', '', 'x', 'y', 'Mappa', '']];
+  const t = L.raktarBevetTerv(TF, ts, MF, [], { txId: 'tx1', ean: '5900000000012', nev: 'Más név', db: 12, ar: 999, eszkoz: 'Zsolt' }, IDO, 'ujid');
+  assert.equal(t.akcio, 'noveles');
+  assert.equal(t.sor, 2);
+  assert.equal(t.ujKeszlet, 19);
+  assert.deepEqual(t.frissit, { 'Készlet': 19, 'Módosítva': IDO, 'Módosította': 'Zsolt' });
+  assert.deepEqual(Array.from(t.mozgas), [IDO, 'tx1', 'id1', '5900000000012', 'Termék A', 12, 'bevét', 19, 'Zsolt']);
+});
+
+test('raktarBevetTerv: új termék névvel, EAN-nal, készlettel, beszerzési árral; a Mappa üres', () => {
+  const t = L.raktarBevetTerv(TF, [], MF, [], { txId: 'tx2', ean: '123456789012', nev: 'Új termék', db: 6, ar: 869, eszkoz: 'Niki' }, IDO, 'ujid');
+  assert.equal(t.akcio, 'uj');
+  const o = {}; TF.forEach((h, i) => { o[h] = t.termek[i]; });
+  assert.equal(o['ID'], 'ujid'); assert.equal(o['EAN'], '0123456789012'); assert.equal(o['Megnevezés'], 'Új termék');
+  assert.equal(o['Készlet'], 6); assert.equal(o['Minimum'], 0); assert.equal(o['Beszerzési ár'], 869);
+  assert.equal(o['Mappa'], ''); assert.equal(o['Eladási ár'], ''); assert.equal(o['Kép'], '');
+  assert.equal(t.mozgas[2], 'ujid'); assert.equal(t.mozgas[7], 6);
+});
+
+test('raktarBevetTerv: dupla küldés (ugyanaz a txId) nem ír', () => {
+  const ms = [[IDO, 'tx3', 'id1', '1', 'A', 1, 'bevét', 1, 'Zsolt']];
+  const t = L.raktarBevetTerv(TF, [], MF, ms, { txId: 'tx3', ean: '5900000000012', nev: 'A', db: 1, eszkoz: 'Zsolt' }, IDO, 'u');
+  assert.equal(t.mar, true);
+});
+
+test('raktarBevetTerv: hibás bemenet kivételt dob', () => {
+  const j = (x) => () => L.raktarBevetTerv(TF, [], MF, [], Object.assign({ txId: 't', ean: '5900000000012', nev: 'A', db: 1 }, x), IDO, 'u');
+  assert.throws(j({ db: 0 }), /darabszám/);
+  assert.throws(j({ db: 1.5 }), /darabszám/);
+  assert.throws(j({ ean: '' }), /EAN/);
+  assert.throws(j({ txId: '' }), /tranzakció/);
+  assert.throws(j({ nev: '' }), /megnevezés/);
+});

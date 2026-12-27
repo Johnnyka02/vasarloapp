@@ -10,6 +10,7 @@ import hu.hanizso.vasarlo.data.SettingsStore
 import hu.hanizso.vasarlo.data.groupArchive
 import hu.hanizso.vasarlo.net.ApiClient
 import hu.hanizso.vasarlo.net.ApiException
+import hu.hanizso.vasarlo.net.NincsKapcsolat
 import hu.hanizso.vasarlo.data.ListItem
 import hu.hanizso.vasarlo.data.Product
 import hu.hanizso.vasarlo.data.normalizeSearch
@@ -114,6 +115,74 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             _keszletAllapot.value = "Raktár-készlet nem érhető el: ${e.message}"
         } catch (e: Exception) {
             _keszletAllapot.value = "Raktár-készlet hiba: ${e.message}"
+        }
+    }
+
+    private val feltoltesStore = FeltoltesStore(app)
+    private val _feltoltesek = MutableStateFlow(feltoltesStore.all())
+    /** Kártya-azonosító -> a raktárba-feltöltés állapota (várakozik / kész / hiba). */
+    val feltoltesek: StateFlow<Map<String, FeltoltesRekord>> = _feltoltesek.asStateFlow()
+    private val feltoltesMutex = kotlinx.coroutines.sync.Mutex()
+
+    private fun feltoltesMent(r: FeltoltesRekord) {
+        feltoltesStore.put(r)
+        _feltoltesek.value = _feltoltesek.value + (r.itemId to r)
+    }
+
+    /** A kártya gombja: a megadott darabszám feltöltése a Raktárba. A beszerzési ár a katalógus listaára (nem a kézi, nem a kedvezményes). */
+    fun raktarbaFeltolt(item: ListItem, db: Int) {
+        viewModelScope.launch {
+            val st = SettingsStore(getApplication())
+            val listaAr = item.cikkszam?.let { products.byCikkszam(it)?.ar }
+            feltoltesMent(
+                FeltoltesRekord(
+                    itemId = item.id, txId = UUID.randomUUID().toString(), ean = item.ean.trim(),
+                    nev = item.nev, db = db, ar = listaAr ?: item.ar,
+                    eszkoz = st.phoneName.ifEmpty { "Ismeretlen" },
+                )
+            )
+            raktarSor()
+        }
+    }
+
+    /** Hibás (pl. kikapcsolt írás) feltöltés újrapróbálása ugyanazzal az azonosítóval. */
+    fun feltoltesUjra(itemId: String) {
+        val r = _feltoltesek.value[itemId] ?: return
+        feltoltesMent(r.copy(allapot = FeltoltesAllapot.VARAKOZIK, uzenet = ""))
+        viewModelScope.launch { raktarSor() }
+    }
+
+    /** A kártya feltöltési jelzésének törlése (újra feltölthető, pl. ha tévedésből ment el). */
+    fun feltoltesTorol(itemId: String) {
+        feltoltesStore.remove(itemId)
+        _feltoltesek.value = _feltoltesek.value - itemId
+    }
+
+    /** A várakozó feltöltések elküldése sorban. Hálózati hibánál a sor áll és később folytatódik; a háttér hibaüzenete a kártyán marad. */
+    suspend fun raktarSor() {
+        if (!feltoltesMutex.tryLock()) return
+        try {
+            val st = SettingsStore(getApplication())
+            if (!st.configured || !ApiClient.urlOk(st.url)) return
+            val api = ApiClient(st.url, st.key)
+            for (r in _feltoltesek.value.values.filter { it.allapot == FeltoltesAllapot.VARAKOZIK }) {
+                try {
+                    val res = api.call("stockReceive") {
+                        put("tetel", org.json.JSONObject().apply {
+                            put("txId", r.txId); put("ean", r.ean); put("nev", r.nev); put("db", r.db)
+                            if (r.ar != null) put("ar", r.ar)
+                            put("eszkoz", r.eszkoz)
+                        })
+                    }
+                    feltoltesMent(r.copy(allapot = FeltoltesAllapot.KESZ, uzenet = res.optString("eredmeny"), cel = res.optString("cel")))
+                } catch (e: NincsKapcsolat) {
+                    return // térerő nélkül: marad a sorban
+                } catch (e: ApiException) {
+                    feltoltesMent(r.copy(allapot = FeltoltesAllapot.HIBA, uzenet = e.message ?: "Hiba"))
+                }
+            }
+        } finally {
+            feltoltesMutex.unlock()
         }
     }
 

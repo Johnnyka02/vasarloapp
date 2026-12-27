@@ -61,6 +61,9 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     val kepek by vm.kepek.collectAsState()
     val keszlet by vm.keszlet.collectAsState()
     val keszletAllapot by vm.keszletAllapot.collectAsState()
+    val feltoltesek by vm.feltoltesek.collectAsState()
+    var feltoltCel by remember { mutableStateOf<ListItem?>(null) }
+    var feltoltSzoveg by remember { mutableStateOf("") }
     var megerosit by remember { mutableStateOf(false) }
     var archivNezet by remember { mutableStateOf(false) }
     if (archivNezet) {
@@ -71,7 +74,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     // Amíg a lista nyitva van és az app előtérben, kb. 3 mp-enként szinkronizál.
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) { vm.szinkronKor(); delay(3000) }
+            while (true) { vm.szinkronKor(); vm.raktarSor(); delay(3000) }
         }
     }
     // Raktár-készlet: a lista EAN-jaira, 30 mp-enként és a lista EAN-készletének változásakor.
@@ -93,6 +96,27 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
             text = { Text("A mostani lista (${lista.size} tétel) archiválódik, és mindkét telefonon üres lista lesz. Ez nem vonható vissza az appból.") },
             confirmButton = { Button(onClick = { megerosit = false; vm.ujBevasarlas() }) { Text("Igen, új lista") } },
             dismissButton = { TextButton(onClick = { megerosit = false }) { Text("Mégse") } },
+        )
+    }
+    feltoltCel?.let { t ->
+        val db = feltoltesDb(feltoltSzoveg)
+        AlertDialog(
+            onDismissRequest = { feltoltCel = null },
+            title = { Text("Feltöltés a raktárba") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t.nev)
+                    if (mixKarton(t.nev)) Text("Mix karton: add meg, hány darab van ténylegesen a megvett kartonokban (a lista 1 db-ot mutat).", color = Narancs)
+                    else Text("A kártyán lévő mennyiség van előtöltve; írd át, ha a ténylegesen megvett darabszám más.", style = MaterialTheme.typography.bodySmall)
+                    androidx.compose.material3.OutlinedTextField(
+                        value = feltoltSzoveg, onValueChange = { v -> feltoltSzoveg = v.filter { c -> c.isDigit() }.take(6) },
+                        label = { Text("Darabszám") }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                    )
+                }
+            },
+            confirmButton = { Button(enabled = db != null, onClick = { vm.raktarbaFeltolt(t, db!!); feltoltCel = null }) { Text("Feltöltés") } },
+            dismissButton = { TextButton(onClick = { feltoltCel = null }) { Text("Mégse") } },
         )
     }
     val snackbar = remember { SnackbarHostState() }
@@ -171,6 +195,35 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                             Text("Az árlistában az ár most: ${formatFt(uj)}/db (a listán: ${it.ar?.let(::formatFt)}).", color = Narancs, style = MaterialTheme.typography.bodySmall)
                         }
                         if (it.pipalva) Text("${it.pipalta}, ${helyiIdo(it.pipaltaIdo)}", style = MaterialTheme.typography.bodySmall)
+                        val f = feltoltesek[it.id]
+                        when (f?.allapot) {
+                            FeltoltesAllapot.KESZ -> Text(
+                                "Feltöltve a raktárba: ${f.db} db" + (if (f.cel.isNotEmpty()) " (${f.cel})" else ""),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                            )
+                            FeltoltesAllapot.VARAKOZIK -> Text("Feltöltés várakozik (${f.db} db): nincs kapcsolat vagy még küldés alatt.", style = MaterialTheme.typography.bodySmall, color = Narancs)
+                            FeltoltesAllapot.HIBA -> Text("Feltöltési hiba: ${f.uzenet}", style = MaterialTheme.typography.bodySmall, color = Narancs)
+                            null -> {}
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    when (f?.allapot) {
+                                        FeltoltesAllapot.HIBA -> vm.feltoltesUjra(it.id)
+                                        null -> { feltoltCel = it; feltoltSzoveg = feltoltesAlapDb(it.rendeltDb, it.nev) }
+                                        else -> {}
+                                    }
+                                },
+                                enabled = f == null || f.allapot == FeltoltesAllapot.HIBA,
+                            ) {
+                                Text(when (f?.allapot) {
+                                    FeltoltesAllapot.KESZ -> "Feltöltve ✓"
+                                    FeltoltesAllapot.VARAKOZIK -> "Küldés…"
+                                    FeltoltesAllapot.HIBA -> "Újra"
+                                    null -> "Feltöltés a raktárba"
+                                })
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb - it.dbKarton) }, enabled = it.rendeltDb > it.dbKarton) { Text(if (it.dbKarton <= 1) "− 1 db" else "− karton") }
                             OutlinedButton(onClick = { vm.setQty(it, it.rendeltDb + it.dbKarton) }) { Text(if (it.dbKarton <= 1) "+ 1 db" else "+ karton") }

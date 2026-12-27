@@ -252,11 +252,63 @@ function keszletTerkep(fejlec, sorok, kert) {
   return out;
 }
 
+// --- Raktár-írás (M3): a terv tiszta függvényben készül, az írást a Code.gs végzi ---
+// ertekek: { 'Fejléc neve': érték }; a fejléc sorrendjében sort ad, ami nincs megadva, üres.
+function sorEpit_(fejlec, ertekek) {
+  var m = {};
+  Object.keys(ertekek).forEach(function (k) { m[normKulcs_(k)] = ertekek[k]; });
+  return fejlec.map(function (h) {
+    var k = normKulcs_(h);
+    return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : '';
+  });
+}
+
+// tetel: { txId, ean, nev, db, ar, eszkoz }. Visszatérés: { mar: true } ha a txId már szerepel a Mozgások
+// lapon (dupla küldés), különben a teendők terve. Hibás bemenetre kivételt dob (nem ír semmit).
+function raktarBevetTerv(tF, tS, mF, mS, tetel, ido, ujId) {
+  var db = Number(tetel.db);
+  if (!(db >= 1 && db <= 100000) || Math.floor(db) !== db) throw new Error('Érvénytelen darabszám');
+  var ean = eanNorm(tetel.ean);
+  if (!ean) throw new Error('Hiányzik az EAN');
+  var txId = szoveg_(tetel.txId);
+  if (!txId) throw new Error('Hiányzik a tranzakció-azonosító');
+  var eszkoz = szoveg_(tetel.eszkoz) || 'Ismeretlen';
+  var iMid = oszlopIndex(mF, 'Mozgás ID');
+  for (var m = 0; m < mS.length; m++) if (szoveg_(mS[m][iMid]) === txId) return { mar: true };
+  var iE = oszlopIndex(tF, 'EAN'), iK = oszlopIndex(tF, 'Készlet'),
+    iId = oszlopIndex(tF, 'ID'), iN = oszlopIndex(tF, 'Megnevezés');
+  var sor = -1;
+  for (var i = 0; i < tS.length; i++) if (eanNorm(tS[i][iE]) === ean) { sor = i; break; }
+  var mozgas = function (termekId, nev, utana) {
+    return sorEpit_(mF, {
+      'Időpont': ido, 'Mozgás ID': txId, 'Termék ID': termekId, 'EAN': ean, 'Megnevezés': nev,
+      'Változás': db, 'Típus': 'bevét', 'Készlet utána': utana, 'Eszköz': eszkoz
+    });
+  };
+  if (sor >= 0) {
+    var regi = szam_(tS[sor][iK]); if (regi == null) regi = 0;
+    var uj = regi + db;
+    var nevR = szoveg_(tS[sor][iN]);
+    return { mar: false, akcio: 'noveles', sor: sor + 2, regiKeszlet: regi, ujKeszlet: uj,
+      frissit: { 'Készlet': uj, 'Módosítva': ido, 'Módosította': eszkoz },
+      mozgas: mozgas(szoveg_(tS[sor][iId]), nevR, uj) };
+  }
+  var nev = szoveg_(tetel.nev);
+  if (!nev) throw new Error('Új termékhez kell a megnevezés');
+  var ar = szam_(tetel.ar);
+  return { mar: false, akcio: 'uj', ujKeszlet: db,
+    termek: sorEpit_(tF, {
+      'ID': ujId, 'EAN': ean, 'Megnevezés': nev, 'Készlet': db, 'Minimum': 0,
+      'Beszerzési ár': ar == null ? '' : ar, 'Módosítva': ido, 'Módosította': eszkoz
+    }),
+    mozgas: mozgas(ujId, nev, db) };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     igaz: igaz, datumFajlnevbol: datumFajlnevbol, legfrissebbArlista: legfrissebbArlista,
     arlistaBeolvas: arlistaBeolvas, kepOszlop: kepOszlop, osszefesul: osszefesul,
     ellenoriz: ellenoriz, osszegzes: osszegzes,
-    eanNorm: eanNorm, oszlopIndex: oszlopIndex, raktarEgyezes: raktarEgyezes, keszletTerkep: keszletTerkep
+    eanNorm: eanNorm, oszlopIndex: oszlopIndex, raktarEgyezes: raktarEgyezes, keszletTerkep: keszletTerkep, sorEpit_: sorEpit_, raktarBevetTerv: raktarBevetTerv
   };
 }

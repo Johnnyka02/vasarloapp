@@ -22,7 +22,7 @@ function doPost(e) {
       listChanges: opListChanges, listUpsert: opListUpsert, listCheck: opListCheck,
       listDelete: opListDelete, listClear: opListClear, listArchive: opListArchive,
       productUpsert: opProductUpsert, syncPriceList: opSyncPriceList,
-      stockMatch: opStockMatch, stock: opStock
+      stockMatch: opStockMatch, stock: opStock, stockReceive: opStockReceive
     };
     if (!ops[req.op]) return kimenet_({ ok: false, hiba: 'Ismeretlen művelet' });
     return kimenet_(Object.assign({ ok: true }, ops[req.op](req)));
@@ -318,4 +318,39 @@ function opStock(req) {
   if (!lap) throw new Error('A Raktárban nincs „Termékek” lap');
   var v = lap.getDataRange().getValues();
   return { keszlet: keszletTerkep(v[0], v.slice(1), req.eans || []), mostIdo: most_() };
+}
+
+// M3: a megvásárolt darabszám bevételezése a Raktárba. Csak ha a Script Properties-ben RAKTAR_IRAS=1.
+// A céltáblázat a RAKTAR_ID (teszthez ideiglenesen a tesztmásolat azonosítója). A zárolást a doPost adja.
+function opStockReceive(req) {
+  var p = PropertiesService.getScriptProperties();
+  if (p.getProperty('RAKTAR_IRAS') !== '1') throw new Error('A Raktárba írás ki van kapcsolva (RAKTAR_IRAS=1 kell)');
+  var id = p.getProperty('RAKTAR_ID');
+  if (!id) throw new Error('RAKTAR_ID nincs beállítva a Script Properties-ben');
+  var ss = SpreadsheetApp.openById(id);
+  var tl = ss.getSheetByName('Termékek'), ml = ss.getSheetByName('Mozgások');
+  if (!tl || !ml) throw new Error('A Raktárban hiányzik a Termékek vagy a Mozgások lap');
+  var tv = tl.getDataRange().getValues(), mv = ml.getDataRange().getValues();
+  var ido = Utilities.formatDate(new Date(), 'Europe/Budapest', 'yyyy.MM.dd HH:mm:ss');
+  var terv = raktarBevetTerv(tv[0], tv.slice(1), mv[0], mv.slice(1), req.tetel || {}, ido, Utilities.getUuid());
+  if (terv.mar) return { eredmeny: 'mar_megvolt', cel: ss.getName() };
+  if (terv.akcio === 'noveles') {
+    Object.keys(terv.frissit).forEach(function (nev) {
+      var c = tl.getRange(terv.sor, oszlopIndex(tv[0], nev) + 1);
+      if (typeof terv.frissit[nev] === 'string') c.setNumberFormat('@');
+      c.setValue(terv.frissit[nev]);
+    });
+  } else {
+    ujSorIr_(tl, tv[0], terv.termek, ['ID', 'EAN', 'Módosítva']);
+  }
+  ujSorIr_(ml, mv[0], terv.mozgas, ['Időpont', 'Mozgás ID', 'Termék ID', 'EAN']);
+  SpreadsheetApp.flush();
+  return { eredmeny: terv.akcio, keszlet: terv.ujKeszlet, cel: ss.getName() };
+}
+
+// Új sor a lap végére; a megadott oszlopok szövegként (nem alakul dátummá / számmá, vezető nulla marad).
+function ujSorIr_(lap, fejlec, sor, szovegOszlopok) {
+  var r = lap.getLastRow() + 1;
+  szovegOszlopok.forEach(function (n) { lap.getRange(r, oszlopIndex(fejlec, n) + 1).setNumberFormat('@'); });
+  lap.getRange(r, 1, 1, sor.length).setValues([sor]);
 }
