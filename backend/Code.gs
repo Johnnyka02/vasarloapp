@@ -21,7 +21,8 @@ function doPost(e) {
       ping: opPing, setup: opSetup, catalog: opCatalog,
       listChanges: opListChanges, listUpsert: opListUpsert, listCheck: opListCheck,
       listDelete: opListDelete, listClear: opListClear, listArchive: opListArchive,
-      productUpsert: opProductUpsert, syncPriceList: opSyncPriceList
+      productUpsert: opProductUpsert, syncPriceList: opSyncPriceList,
+      stockMatch: opStockMatch, stock: opStock
     };
     if (!ops[req.op]) return kimenet_({ ok: false, hiba: 'Ismeretlen művelet' });
     return kimenet_(Object.assign({ ok: true }, ops[req.op](req)));
@@ -287,3 +288,34 @@ function kepLinkek_(sh, rows) {
 
 // Optional daily trigger target (Triggers → Add trigger → syncNapi, time-driven, once a day).
 function syncNapi() { opSyncPriceList(); }
+
+// --- Raktár-összefésülés, M1: csak olvasás. A Raktár táblázat azonosítója a Script Properties
+// RAKTAR_ID kulcsán van (nem kerül kódba). Semmit nem ír a Raktárba.
+function opStockMatch() {
+  var id = PropertiesService.getScriptProperties().getProperty('RAKTAR_ID');
+  if (!id) throw new Error('RAKTAR_ID nincs beállítva a Script Properties-ben');
+  var lap = SpreadsheetApp.openById(id).getSheetByName('Termékek');
+  if (!lap) throw new Error('A Raktárban nincs „Termékek” lap');
+  var v = lap.getDataRange().getValues();
+  var ix = oszlopIndex(v[0], 'EAN');
+  var eanok = v.slice(1).map(function (r) { return r[ix]; });
+  var kat = beolvas_(lap_('Termékek', TERMEK_FEJLEC)).map(function (r) {
+    return { ean: szoveg_(r.kezi_ean) || r.ean, nev: r.nev };
+  });
+  var eredmeny = raktarEgyezes(kat, eanok);
+  eredmeny.raktarEanSzamKent = v.slice(1).filter(function (r) { return typeof r[ix] === 'number'; }).length;
+  return { jelentes: eredmeny };
+}
+
+// Kézi próba a szerkesztőből (Futtatás): a jelentést a Végrehajtási naplóba írja. Csak olvas.
+function stockMatchProba() { Logger.log(JSON.stringify(opStockMatch(), null, 2)); }
+
+// M2: készlet a kért EAN-okra. Csak olvas; a Raktárba nem ír.
+function opStock(req) {
+  var id = PropertiesService.getScriptProperties().getProperty('RAKTAR_ID');
+  if (!id) throw new Error('RAKTAR_ID nincs beállítva a Script Properties-ben');
+  var lap = SpreadsheetApp.openById(id).getSheetByName('Termékek');
+  if (!lap) throw new Error('A Raktárban nincs „Termékek” lap');
+  var v = lap.getDataRange().getValues();
+  return { keszlet: keszletTerkep(v[0], v.slice(1), req.eans || []), mostIdo: most_() };
+}

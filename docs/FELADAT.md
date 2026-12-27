@@ -10,3 +10,15 @@ Terv-kiegészítés (2026-12-17, backend): a `Lista` lap kap egy `rev` oszlopot 
 
 ## Vonalkód-olvasás (a tulajdonos kérése, 2026-12-18)
 Az app vonalkód-olvasása a „HaNiZso Raktár” bevált, javított módszerével készüljön: lásd `docs/ATADAS-vonalkod.md` és `docs/referencia/`.
+
+## Raktár-összefésülés (a tulajdonos kérése és válaszai, 2026-12-27)
+Háttér: Főni terve K-20261227-01; a Raktár adatbázisa a Drive „HaNiZso Raktár” Google-táblázata (Termékek: ID, EAN, Cikkszám, Megnevezés, Készlet, Minimum, Beszerzési ár, …). Közös kulcs: az EAN (szöveg, vezető nullák normalizálva).
+- A listán lévő termék EAN-ja nincs a Raktárban → a kártya **zöld** („új termék”). Ha benne van, a kártya a készletet mutatja.
+- **Kártyánként egy „Feltöltés a raktárba” gomb, csak a lista nézetben** (máshol nincs). Összesítő gomb nincs. A tulajdonos otthon, a ténylegesen megvett darabbal összevetve, tételenként tölt fel.
+- Csak **darabszám** megy a Raktárba; a kartont az app darabra számolja. A **kártyán lévő** mennyiség az irányadó (lehet átírva).
+- Meglévő termék: a `Készlet` nő + sor a `Mozgások` lapra. Új termék: új sor a Termékek lapon: megnevezés, EAN, készlet, beszerzési ár.
+- **Beszerzési ár = a táblázatban lévő listaár**, kedvezmény nélkül; a kézzel átírt ár (`keziAr`) sem számít. Eladási ár nincs.
+- **Mix karton** (a megnevezésben szerepel a „mix” szó): az app rákérdez a tényleges darabszámra (a lista 1 db-ot mutat).
+- Offline: a feltöltés sorba kerül, később megy el. Dupla feltöltés ellen tranzakció-azonosító + „feltöltve” jelzés.
+- A termékképet a Raktár appban a tulajdonos csinálja; letöltött képet nem használunk.
+- Mérföldkövek: M1 `opStockMatch` próbajelentés (csak olvasás) → M2 `opStock` + zöld kártya → M3 `opStockReceive` tesztmásolaton + gomb → M4 élesítés (`RAKTAR_IRAS` kapcsoló). Mindegyik végén jóváhagyás.

@@ -191,10 +191,72 @@ function osszegzes(fajlnev, sorok, stat, ell) {
     (ell.rendben ? 'rendben ✓' : 'HIBA, hiányzó cikkszámok: ' + ell.hianyzo.slice(0, 20).join(', '));
 }
 
+// --- Raktár-összefésülés (M1, csak olvasás) ---
+// EAN normalizálás: csak számjegyek; 9–12 jegyű (UPC, elveszett vezető nulla) esetén 13 jegyre nullázva;
+// 1–8 jegyű belső kód / EAN-8 változatlan; 13 jegynél hosszabb változatlan.
+function eanNorm(v) {
+  var t = (v == null ? '' : (typeof v === 'number' ? String(Math.round(v)) : String(v))).replace(/\D/g, '');
+  if (!t) return '';
+  if (t.length >= 9 && t.length < 13) t = ('0000000000000' + t).slice(-13);
+  return t;
+}
+
+// Fejléc-név alapján keresi az oszlopot (nem pozíció alapján); hiányzó oszlopnál hibát dob.
+function oszlopIndex(fejlec, nev) {
+  var cel = normKulcs_(nev);
+  for (var i = 0; i < fejlec.length; i++) if (normKulcs_(fejlec[i]) === cel) return i;
+  throw new Error('Hiányzó oszlop a Raktárban: ' + nev);
+}
+
+// katalogus: [{ean, nev}], raktarEanok: nyers EAN-értékek (a Raktár Termékek lapjáról).
+function raktarEgyezes(katalogus, raktarEanok) {
+  var raktar = {}, raktarUres = 0, raktarTobb = 0;
+  raktarEanok.forEach(function (v) {
+    var k = eanNorm(v);
+    if (!k) { raktarUres++; return; }
+    if (raktar[k]) raktarTobb++;
+    raktar[k] = (raktar[k] || 0) + 1;
+  });
+  var kat = {}, katUres = 0, egyezo = 0, csakKat = [], nemEgyertelmu = 0;
+  katalogus.forEach(function (t) {
+    var k = eanNorm(t.ean);
+    if (!k) { katUres++; return; }
+    if (kat[k]) return;
+    kat[k] = true;
+    if (raktar[k]) { egyezo++; if (raktar[k] > 1) nemEgyertelmu++; }
+    else csakKat.push(t.nev || k);
+  });
+  var csakRaktar = Object.keys(raktar).filter(function (k) { return !kat[k]; }).length;
+  return {
+    katalogusDb: Object.keys(kat).length, raktarDb: Object.keys(raktar).length,
+    egyezo: egyezo, nemEgyertelmu: nemEgyertelmu,
+    csakKatalogus: csakKat.length, csakRaktar: csakRaktar,
+    katalogusUresEan: katUres, raktarUresEan: raktarUres, raktarDuplaEan: raktarTobb,
+    mintaCsakKatalogus: csakKat.slice(0, 10)
+  };
+}
+
+// Raktár-készlet a kért EAN-okra (csak olvasás). fejlec+sorok a Raktár Termékek lapjáról;
+// kert: nyers EAN-ok. Eredmény: { normEan: { keszlet, minimum, nev } } (csak a megtalált EAN-ok).
+function keszletTerkep(fejlec, sorok, kert) {
+  var iE = oszlopIndex(fejlec, 'EAN'), iK = oszlopIndex(fejlec, 'Készlet'),
+    iM = oszlopIndex(fejlec, 'Minimum'), iN = oszlopIndex(fejlec, 'Megnevezés');
+  var kell = {};
+  kert.forEach(function (e) { var k = eanNorm(e); if (k) kell[k] = true; });
+  var out = {};
+  sorok.forEach(function (r) {
+    var k = eanNorm(r[iE]);
+    if (!k || !kell[k] || out[k]) return;
+    out[k] = { keszlet: szam_(r[iK]), minimum: szam_(r[iM]), nev: szoveg_(r[iN]) };
+  });
+  return out;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     igaz: igaz, datumFajlnevbol: datumFajlnevbol, legfrissebbArlista: legfrissebbArlista,
     arlistaBeolvas: arlistaBeolvas, kepOszlop: kepOszlop, osszefesul: osszefesul,
-    ellenoriz: ellenoriz, osszegzes: osszegzes
+    ellenoriz: ellenoriz, osszegzes: osszegzes,
+    eanNorm: eanNorm, oszlopIndex: oszlopIndex, raktarEgyezes: raktarEgyezes, keszletTerkep: keszletTerkep
   };
 }

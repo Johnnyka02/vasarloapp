@@ -92,6 +92,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _keszlet = MutableStateFlow<Map<String, RaktarTetel>?>(null)
+    /** Raktár-készlet a listán lévő EAN-okra (EAN normalizálva). null: még ismeretlen (nincs net / nincs beállítva). */
+    val keszlet: StateFlow<Map<String, RaktarTetel>?> = _keszlet.asStateFlow()
+
+    /** A Raktár készletének lekérése a listán lévő EAN-okra; hiba esetén a korábbi állapot marad (csendben). */
+    suspend fun keszletFrissit(eanok: List<String>) {
+        if (eanok.isEmpty()) return
+        try {
+            val st = SettingsStore(getApplication())
+            if (!st.configured || !ApiClient.urlOk(st.url)) return
+            val r = ApiClient(st.url, st.key).call("stock") { put("eans", org.json.JSONArray(eanok)) }
+            _keszlet.value = parseKeszlet(r.getJSONObject("keszlet"))
+        } catch (e: ApiException) {
+        } catch (e: Exception) {
+        }
+    }
+
     /** Egy szinkron-kör azonnal (helyi változtatás után). */
     private fun kick() { viewModelScope.launch { sync.syncOnce() } }
 

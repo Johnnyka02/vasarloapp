@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 
 private val Narancs = Color(0xFFE65100)
 private val Vilagospiros = Color(0xFFFFDAD6)
+private val Vilagoszold = Color(0xFFC8E6C9)
 
 /** Egyszerű helyi lista (a közös, élő lista a 4–5. lépésben jön). */
 @Composable
@@ -58,6 +59,7 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     val sync by vm.syncAllapot.collectAsState()
     val arJelzes by vm.arJelzes.collectAsState()
     val kepek by vm.kepek.collectAsState()
+    val keszlet by vm.keszlet.collectAsState()
     var megerosit by remember { mutableStateOf(false) }
     var archivNezet by remember { mutableStateOf(false) }
     if (archivNezet) {
@@ -69,6 +71,13 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) { vm.szinkronKor(); delay(3000) }
+        }
+    }
+    // Raktár-készlet: a lista EAN-jaira, 30 mp-enként és a lista EAN-készletének változásakor.
+    val eanok = lista.map { eanNorm(it.ean) }.filter { it.isNotEmpty() }.distinct().sorted()
+    LaunchedEffect(lifecycle, eanok) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) { vm.keszletFrissit(eanok); delay(30000) }
         }
     }
     val s by settings.ui.collectAsState()
@@ -130,7 +139,11 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                 ) {
                 Card(
                     Modifier.fillMaxWidth().clickable { vm.editItem(it) },
-                    colors = if (it.pipalva) CardDefaults.cardColors(containerColor = Vilagospiros) else CardDefaults.cardColors(),
+                    colors = when {
+                        ujARaktarhoz(keszlet, it.ean) -> CardDefaults.cardColors(containerColor = Vilagoszold)
+                        it.pipalva -> CardDefaults.cardColors(containerColor = Vilagospiros)
+                        else -> CardDefaults.cardColors()
+                    },
                 ) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -144,6 +157,11 @@ fun ListaScreen(vm: AppViewModel, settings: SettingsViewModel, modifier: Modifie
                             mennyisegSzoveg(it.rendeltDb, it.dbKarton) +
                                 (it.ar?.let { a -> " × ${formatFt(a)} = ${formatFt(a * it.rendeltDb)}" } ?: " · nincs ár"),
                         )
+                        if (ujARaktarhoz(keszlet, it.ean)) {
+                            Text("Új termék a Raktárhoz képest", style = MaterialTheme.typography.bodySmall)
+                        } else keszlet?.get(eanNorm(it.ean))?.let { t ->
+                            Text(keszletSzoveg(t), style = MaterialTheme.typography.bodySmall)
+                        }
                         arJelzes[it.id]?.let { uj ->
                             Text("Az árlistában az ár most: ${formatFt(uj)}/db (a listán: ${it.ar?.let(::formatFt)}).", color = Narancs, style = MaterialTheme.typography.bodySmall)
                         }

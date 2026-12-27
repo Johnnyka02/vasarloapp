@@ -109,3 +109,43 @@ test('összefésülés: a kép frissül, de hiányzó új kép nem törli a rég
   m = L.osszefesul(m.rows, [it('https://k/2.jpg')], '2026-12-22', 'T3');
   assert.equal(m.rows[0].kep, 'https://k/2.jpg');
 });
+
+test('EAN normalizálás: vezető nulla, szám/szöveg, UPC', () => {
+  assert.equal(L.eanNorm('5900000000012'), '5900000000012');
+  assert.equal(L.eanNorm(' 0123456789012 '), '0123456789012');
+  assert.equal(L.eanNorm(123456789012), '0123456789012'); // 12 jegyű szám
+  assert.equal(L.eanNorm(1234567890123), '1234567890123');
+  assert.equal(L.eanNorm('12345678'), '12345678'); // EAN-8 / belső kód változatlan
+  assert.equal(L.eanNorm(''), '');
+  assert.equal(L.eanNorm(null), '');
+});
+
+test('oszlopIndex fejléc-név alapján, hiányzónál hiba', () => {
+  assert.equal(L.oszlopIndex(['ID', 'Ean', 'Készlet'], 'EAN'), 1);
+  assert.throws(() => L.oszlopIndex(['ID'], 'EAN'), /Hiányzó oszlop/);
+});
+
+test('raktarEgyezes: egyező, csak-katalógus, csak-raktár, üres, dupla', () => {
+  const kat = [{ ean: '5900000000012', nev: 'A' }, { ean: '0123456789012', nev: 'B' }, { ean: '999', nev: 'C' }, { ean: '', nev: 'D' }];
+  const rak = [5900000000012, 123456789012, '5900000000012', '', '7777777777777'];
+  const j = L.raktarEgyezes(kat, rak);
+  assert.equal(j.egyezo, 2);
+  assert.equal(j.nemEgyertelmu, 1);
+  assert.equal(j.csakKatalogus, 1);
+  assert.equal(j.csakRaktar, 1);
+  assert.equal(j.katalogusUresEan, 1);
+  assert.equal(j.raktarUresEan, 1);
+  assert.deepEqual(j.mintaCsakKatalogus, ['C']);
+});
+
+test('keszletTerkep: csak a kért EAN-ok, fejléc-név alapján, vezető nulla', () => {
+  const fej = ['ID', 'EAN', 'Cikkszám', 'Megnevezés', 'Készlet', 'Minimum'];
+  const sorok = [['1', '5900000000012', '', 'A', '7', '2'], ['2', 123456789012, '', 'B', '0', ''], ['3', '999', '', 'C', '5', '1']];
+  const t = L.keszletTerkep(fej, sorok, ['5900000000012', '0123456789012', '', null]);
+  assert.deepEqual(Object.keys(t).sort(), ['0123456789012', '5900000000012']);
+  assert.equal(t['5900000000012'].keszlet, 7);
+  assert.equal(t['5900000000012'].minimum, 2);
+  assert.equal(t['0123456789012'].minimum, null);
+  assert.equal(t['0123456789012'].nev, 'B');
+  assert.throws(() => L.keszletTerkep(['ID'], [], ['1']), /Hiányzó oszlop/);
+});
