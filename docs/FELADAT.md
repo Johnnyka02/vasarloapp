@@ -21,4 +21,5 @@ Háttér: Főni terve K-20261227-01; a Raktár adatbázisa a Drive „HaNiZso Ra
 - **Mix karton** (a megnevezésben szerepel a „mix” szó): az app rákérdez a tényleges darabszámra (a lista 1 db-ot mutat).
 - Offline: a feltöltés sorba kerül, később megy el. Dupla feltöltés ellen tranzakció-azonosító + „feltöltve” jelzés.
 - A termékképet a Raktár appban a tulajdonos csinálja; letöltött képet nem használunk.
+- **Állapot (2026-12-27): M1–M3 kész, élesben működik** (kiadott verzió: v0.1.26). Az írás a Script Properties `RAKTAR_IRAS=1` kapcsolóval él; a Raktár azonosítója `RAKTAR_ID` (nem a repóban). Meglévő terméknél a beszerzési ár csak üres mezőbe kerül (döntés: 2026-12-27).
 - Mérföldkövek: M1 `opStockMatch` próbajelentés (csak olvasás) → M2 `opStock` + zöld kártya → M3 `opStockReceive` tesztmásolaton + gomb → M4 élesítés (`RAKTAR_IRAS` kapcsoló). Mindegyik végén jóváhagyás.
